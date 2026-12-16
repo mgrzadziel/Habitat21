@@ -1,4 +1,5 @@
 import { shared } from './shaders.js'
+import { rainGlass } from './weather.js'
 // Integrate single scattering only inside the pressure vessel. End each ray
 // at the first piece of opaque geometry or the hull bounds, whichever is nearer.
 export const scatter=/* glsl */`
@@ -22,18 +23,35 @@ void main(){
   float accum=0.;
   float off=fract(interleaved(gl_FragCoord.xy)+.618034*uFrame);
   vec3 pos=origin+stepS*off;
+  vec3 plantStep=(uTreeMatrix*vec4(dir*ds,0.)).xyz*.5;
+  vec3 plant=(uTreeMatrix*vec4(uEye,1.)).xyz*.5+.5+plantStep*off;
   float fall=1.;
   float delta=exp(-ds*.037);
   for(int i=0;i<80;i++){
     if(i>=uSteps)break;
     float shadow=textureLod(uShadow,pos.xy,0.).x;
-    accum+=step(pos.z-.00003,shadow)*fall;
+    float forestSun=step(plant.z,textureLod(uCanopy,plant.xy,0.).x);
+    accum+=step(pos.z-.00003,shadow)*fall*(.067+.933*forestSun);
     pos+=stepS;
+    plant+=plantStep;
     fall*=delta;
   }
   float k=dot(dir,uSun);
   float phase=.38+.82/pow(1.43-1.26*k,1.30);
-  gl_FragColor=vec4(accum*ds*phase,end,dist,1.);
+  float outside=.0;
+  if(dist>end+.35){
+    float extLength=min(13.5,dist-end);
+    float extStep=extLength/24.;
+    vec3 dp=(uTreeMatrix*vec4(dir*extStep,0.)).xyz*.5;
+    vec3 point=(uTreeMatrix*vec4(uEye+dir*end,1.)).xyz*.5+.5+dp*off;
+    for(int i=0;i<24;i++){
+      float lit=step(point.z,textureLod(uCanopy,point.xy,0.).x);
+      outside+=lit*exp(-extStep*float(i)*.138);
+      point+=dp;
+    }
+    outside*=extStep*(.416+.523*phase);
+  }
+  gl_FragColor=vec4(accum*ds*phase,end,dist,outside);
 }
 `
 export const composite=/* glsl */`
@@ -41,12 +59,23 @@ ${shared}
 varying vec2 st;
 uniform sampler2D uScene,uShafts,uHistory,uDepth;
 uniform vec2 uClip;
+uniform vec3 uEye;
+uniform mat4 uInvVP;
+uniform bool uStill;
 uniform float uHistoryWeight,uAir;
+${rainGlass}
 float rangeFromDepth(float x){return uClip.x*uClip.y/(uClip.y-x*(uClip.y-uClip.x));}
 void main(){
-  vec3 c=texture(uScene,st).rgb;
+  vec4 raw=texture(uScene,st);
+  vec3 c=raw.rgb;
+  float outside=1.-smoothstep(.425,.941,raw.a);
+  if(outside>.01&&uWet>.001){
+    vec4 farPoint=uInvVP*vec4(st*2.-1.,1.,1.);
+    vec3 direction=normalize(farPoint.xyz/farPoint.w-uEye);
+    c=mix(c,wetWindow(c,st,direction),outside);
+  }
   vec2 step0=1./vec2(textureSize(uShafts,0));
-  vec3 center=texture(uShafts,st).rgb;
+  vec4 center=texture(uShafts,st);
   float mist=center.x*1.6;
   float weight=1.6;
   for(int j=0;j<4;j++){
@@ -62,9 +91,11 @@ void main(){
   c*=exp(-uAir*.014*center.y*ratio);
   vec3 ambient=vec3(.055,.058,.061)*uSky+vec3(.054,.034,.021)*uLamp;
   c+=ambient*(1.-exp(-.027*center.y*ratio))*uAir;
-  c+=uPower*vec3(1.,.92,.76)*(.0071*uAir*mist)*ratio;
+  c+=uPower*vec3(1.,.92,.76)*(.0084*uAir*mist)*ratio*(1.-.674*outside);
+  c+=uPower*vec3(.87,.914,.765)*(.00264*uAir*center.w)*outside;
   vec4 info=vec4(c,sq(luma(c)));
-  if(uHistoryWeight>0.)info=mix(info,texture(uHistory,st),uHistoryWeight);
+  float history=uStill?uHistoryWeight:mix(uHistoryWeight,min(.524,uHistoryWeight),outside);
+  if(history>0.)info=mix(info,texture(uHistory,st),history);
   gl_FragColor=info;
 }
 `

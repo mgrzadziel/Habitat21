@@ -30,7 +30,7 @@ try{
   await image('photoActive')
   await click('#dismiss')
   await page.keyboard.down('w')
-  await until(()=>window.demo.p.z<1.38)
+  await until(()=>window.demo.p.z< -7.52)
   assert.equal((await status()).samples,0)
   await page.keyboard.up('w')
   await until(()=>window.demo.view.photo.samples>1)

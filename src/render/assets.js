@@ -20,12 +20,12 @@ function texture(img,repeat=true) {
   return t
 }
 export async function makeTextures(g,data){
-  const [orbit,coast,steel,paint,paper,baked]=await Promise.all([
-    ...['orbit','coast','steel','enamel','paper'].map(name=>imageAsset(data[name])),inflate(data.radiance)
+  const [ravine,rainwood,marsh,fronds,bark,steel,paint,paper,baked]=await Promise.all([
+    ...['ravine','rainwood','marsh','fronds','bark','steel','enamel','fieldnotes'].map(name=>imageAsset(data[name])),inflate(data.radiance)
   ])
   const {height,width,count,objects}=data.meta
   if(g.atlas.h!==height||g.atlas.n!==count||objects!==g.count||baked.length!==width*height*16)
-    throw Error('Lighting does not match the scene. Run the bake again.')
+    throw Error('Oświetlenie nie pasuje do modelu. Przelicz je za pomocą tools/bake.sh.')
   const art=new CanvasTexture(graphics(g,paper))
   art.flipY=false
   art.anisotropy=8
@@ -36,5 +36,8 @@ export async function makeTextures(g,data){
     t.needsUpdate=true
     return t
   })
-  return {orbit:texture(orbit),coast:texture(coast),steel:texture(steel),paint:texture(paint),art,maps}
+  return {
+    ravine:texture(ravine),rainwood:texture(rainwood),marsh:texture(marsh),
+    fronds:texture(fronds,false),bark:texture(bark),steel:texture(steel),paint:texture(paint),art,maps
+  }
 }

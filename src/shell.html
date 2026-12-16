@@ -4,19 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#141311">
-  <title>Prześwit · Stacja orbitalna</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23191512' rx='8'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='%23e99452'/%3E%3Cellipse cx='16' cy='16' rx='14' ry='4' transform='rotate(-28 16 16)' fill='none' stroke='%23f8efd9'/%3E%3C/svg%3E">
+  <title>Habitat 21 · Baza w lesie deszczowym</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141612' rx='8'/%3E%3Ccircle cx='19' cy='13' r='10' fill='%23ed9759'/%3E%3Cpath d='M5 28Q10 16 26 6M9 21Q8 13 12 10M13 16L16 7M10 19L22 18M6 25L17 24' fill='none' stroke='%23fff8e9' stroke-width='2.5'/%3E%3C/svg%3E">
   <style>/*STYLE*/</style>
 </head>
 <body>
-  <canvas id="scene" aria-label="Wnętrze stacji orbitalnej. Ruch klawiszami W, A, S, D. Kliknij, aby sterować kamerą." tabindex="0"></canvas>
+  <canvas id="scene" aria-label="Habitat 21, baza badawcza w lesie deszczowym. Ruch klawiszami W, A, S, D. Kliknij, aby sterować kamerą." tabindex="0"></canvas>
   <svg width="0" height="0" id="symbols" aria-hidden="true">
     <symbol id="mark" viewBox="0 0 44 44">
-      <g transform="rotate(-27 22 22)" fill="none" stroke="currentColor">
-        <ellipse cx="22" cy="22" rx="22.2" ry="5.6" stroke-width="1.55"/>
-        <circle cx="22" cy="22" r="13.8" stroke-width="1.65"/>
-        <path d="M9.3 24.7a13 13 0 0 1 25.4 0c-6 2-19 2-25.4 0" fill="#ed9759" stroke="none"/>
-      </g>
+      <circle cx="26" cy="17" r="15" fill="#ed9759" stroke="none"/>
+      <path d="M4 41Q12 23 34 8" stroke="currentColor" stroke-width="1.85"/>
+      <path fill="currentColor" stroke="none" d="M7 36Q1 32 5 23Q10 27 7 36M11 30Q5 24 11 15Q15 21 11 30M16 24Q12 17 19 10Q21 17 16 24M22 18Q20 11 27 7Q28 13 22 18M27 13Q30 6 36 7Q35 11 27 13M21 19Q28 13 36 16Q32 21 21 19M15 25Q23 19 33 23Q25 28 15 25M10 32Q18 25 27 30Q20 35 10 32M6 38Q13 33 20 37Q14 41 6 38"/>
     </symbol>
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></symbol>
     <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
@@ -36,9 +34,9 @@
   </svg>
   <div id="loading" role="status">
     <svg><use href="#mark"/></svg>
-    <span>Prześwit</span>
+    <span>Habitat 21</span>
     <div class="bar"></div>
-    <p id="loadText">Przygotowywanie wnętrza</p>
+    <p id="loadText">Przygotowywanie bazy i lasu</p>
   </div>
   <div id="veil"></div>
   <div id="toast" role="status"></div>
@@ -47,20 +45,21 @@
     <div class="branding">
       <svg class="logo"><use href="#mark"/></svg>
       <div>
-        <span class="title">Prześwit</span>
-        <small>Stacja orbitalna</small>
+        <span class="title">Habitat 21</span>
+        <small>Baza badawcza</small>
       </div>
     </div>
     <div class="prompts">
       <span class="desktop"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Ruch</span>
       <button class="desktop" id="enter"><svg><use href="#mouse"/></svg><span>Kliknij, by się rozejrzeć</span></button>
       <span class="desktop"><kbd>T</kbd> Światło</span>
+      <span class="desktop weather"><kbd>G</kbd> Deszcz</span>
       <span class="touch">Lewy kciuk steruje ruchem, prawy kamerą</span>
     </div>
     <nav aria-label="Narzędzia">
       <button id="audio" data-tip="Dźwięk · M" aria-pressed="false" aria-label="Dźwięk"><svg><use href="#mute"/></svg></button>
       <button id="camera" data-tip="Tryb foto · K" aria-expanded="false" aria-label="Tryb foto"><svg><use href="#photo"/></svg></button>
-      <button id="options" data-tip="Światło i obraz · O" aria-expanded="false" aria-label="Światło i obraz"><svg><use href="#settings"/></svg></button>
+      <button id="options" data-tip="Pogoda i obraz · O" aria-expanded="false" aria-label="Pogoda i obraz"><svg><use href="#settings"/></svg></button>
       <button id="help" data-tip="Sterowanie · ?" aria-expanded="false" aria-label="Sterowanie"><svg><use href="#info"/></svg></button>
       <button id="fullscreen" data-tip="Pełny ekran · F" aria-label="Pełny ekran"><svg><use href="#expand"/></svg></button>
     </nav>
@@ -68,10 +67,10 @@
   <button id="interaction" hidden><kbd>E</kbd><span></span></button>
   <button class="touch" id="touchMenu" aria-label="Narzędzia"><svg><use href="#settings"/></svg></button>
   <div id="joystick" hidden><i></i></div>
-  <aside id="panel" hidden aria-label="Ustawienia stacji">
+  <aside id="panel" hidden aria-label="Ustawienia habitatu">
     <div class="header">
       <div class="tabs">
-        <button id="tabLight" aria-pressed="true">Światło</button>
+        <button id="tabLight" aria-pressed="true">Klimat</button>
         <button id="tabCamera" aria-pressed="false">Obraz</button>
         <button id="tabPhoto" aria-pressed="false">Foto</button>
         <button id="tabHelp" aria-pressed="false">Pomoc</button>
@@ -81,12 +80,14 @@
     <section id="lightPage">
       <div class="phaseHead"><h2 id="phaseName">Złota godzina</h2><button id="cycle" aria-pressed="false"><svg><use href="#start"/></svg> Cykl</button></div>
       <div id="presets">
-        <button data-phase="0" aria-label="Cień Ziemi" title="Cień Ziemi"><svg><use href="#moon"/></svg></button>
+        <button data-phase="0" aria-label="Noc" title="Noc"><svg><use href="#moon"/></svg></button>
         <button data-phase="1" aria-label="Wschód" title="Wschód"><svg><use href="#sunrise"/></svg></button>
         <button data-phase="2" aria-label="Złota godzina" title="Złota godzina"><svg><use href="#rays"/></svg></button>
         <button data-phase="3" aria-label="Dzień" title="Dzień"><svg><use href="#sun"/></svg></button>
       </div>
       <input id="phase" type="range" min="0" max="3" step="0.001" value="2" aria-label="Położenie Słońca">
+      <label for="rain">Deszcz <output for="rain"></output></label>
+      <input id="rain" type="range" min="0" max="1" step=".01" value=".37">
       <label>Lampy <output for="bulbs"></output></label>
       <input id="bulbs" aria-label="Lampy" type="range" min="0" max="1.8" step=".01" value="1">
       <label>Osłony okien <output for="blinds"></output></label>
@@ -135,9 +136,10 @@
         <div class="mapping"><span>Szybszy krok / Kucanie</span><span>Shift / C</span></div>
         <div class="mapping"><span>Przybliżenie</span><span>Przytrzymaj Z</span></div>
         <div class="mapping"><span>Fotel i osłony</span><span>E</span></div>
-        <div class="mapping"><span>Faza oświetlenia</span><span>T</span></div>
+        <div class="mapping"><span>Pora dnia / Deszcz</span><span>T / G</span></div>
         <div class="mapping"><span>Lampy / Osłony</span><span>L / B</span></div>
-        <div class="mapping"><span>Mostek, pracownia, kabina</span><span>1 2 3</span></div>
+        <div class="mapping"><span>Obserwatorium, pracownia, kabina</span><span>1 2 3</span></div>
+        <div class="mapping"><span>Widok przez śluzy</span><span>4</span></div>
         <div class="mapping"><span>Powrót na początek</span><span>R</span></div>
         <div class="mapping"><span>Path tracing w bezruchu</span><span>K</span></div>
         <div class="mapping"><span>Zapis kadru / Ukrycie menu</span><span>P / H</span></div>
@@ -145,13 +147,13 @@
         <div class="mapping"><span>Ustawienia / Kursor</span><span>O / Esc</span></div>
       </div>
       <div class="touch">
-        <p>Przesuń palcem po lewej stronie, żeby chodzić. Po prawej rozglądaj się. Dotknij ikony suwaków, by ustawić światło.</p>
-        <p>Podejdź do fotela na mostku lub do okien w pracowni i spójrz w ich stronę, aby skorzystać z dodatkowych funkcji.</p>
+        <p>Przesuń palcem po lewej stronie, żeby chodzić. Po prawej rozglądaj się. Dotknij ikony suwaków, by ustawić światło i deszcz.</p>
+        <p>Spójrz na fotel w obserwatorium, żeby usiąść. Przy bocznych oknach możesz opuścić osłony.</p>
       </div>
     </section>
-    <div class="bottom"><button id="reset">Przywróć ustawienia</button><button id="resume">Wróć do stacji</button></div>
+    <div class="bottom"><button id="reset">Przywróć ustawienia</button><button id="resume">Wróć do bazy</button></div>
   </aside>
-  <noscript>Włącz JavaScript, aby zwiedzić stację.</noscript>
+  <noscript>Włącz JavaScript, aby zwiedzić bazę.</noscript>
   <script>/*APP*/</script>
 </body>
 </html>

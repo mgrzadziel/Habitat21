@@ -4,9 +4,9 @@ import {SUN,SUN_B,SUN_C,roomAt} from '../scene/plan.js'
 const vector=dir=>new Vector3(...dir).normalize()
 const low=vector(SUN_C),warm=vector(SUN),high=vector(SUN_B)
 export const phases=[
-  {name:'Cień Ziemi',sky:.044,power:[0,0,0],angle:-1,day:0,exposure:1.75,dir:low},
+  {name:'Noc',sky:.054,power:[0,0,0],angle:-1,day:0,exposure:1.75,dir:low},
   {name:'Wschód',sky:.526,power:[8.65,3.54,1.226],angle:-1,day:.665,exposure:1.09,dir:low},
-  {name:'Złota godzina',sky:1.04,power:[10.7,7.22,4.38],angle:0,day:1,exposure:.84,dir:warm},
+  {name:'Złota godzina',sky:1.097,power:[10.38,7.64,4.71],angle:0,day:1,exposure:.935,dir:warm},
   {name:'Dzień',sky:1.346,power:[11.4,10.36,8.35],angle:1,day:1,exposure:.767,dir:high}
 ]
 const mix=MathUtils.lerp
@@ -17,6 +17,10 @@ export class Lighting {
     this.ev=0
     this.phase=this.goal=this.start=2
     this.bulbs=1
+    this.rain=this.goalRain=.37
+    this.prevRain=0
+    this.stormClock=0
+    this.allowLightning=true
     this.timer=1
     this.duration=1
     this.dirty=false
@@ -39,12 +43,19 @@ export class Lighting {
     this.duration=instant?0:.65+Math.abs(this.goal-this.start)*.546
     if(instant)this.phase=this.goal
   }
+  setRain(value,instant=false){
+    this.goalRain=MathUtils.clamp(value,0,1)
+    if(instant)this.rain=this.goalRain
+  }
   apply(t){
     const u=this.view.uniforms
     const n=Math.min(2,Math.floor(t)),p=phases[n],q=phases[n+1],f=t-n
     u.uDay.value=mix(p.day,q.day,f)
-    u.uSky.value=mix(p.sky,q.sky,f)
-    u.uPower.value.fromArray(p.power).lerp(new Vector3(...q.power),f)
+    const cloud=MathUtils.smoothstep(this.rain,.41,1.)
+    u.uRain.value=this.rain
+    u.uWet.value=.024+.976*Math.sqrt(this.rain)
+    u.uSky.value=mix(p.sky,q.sky,f)*(1-.294*cloud)
+    u.uPower.value.fromArray(p.power).lerp(new Vector3(...q.power),f).multiplyScalar(1-.963*cloud)
     u.uBlend.value=mix(p.angle,q.angle,f)
     if(u.uBlend.value!==this.prevAngle){
       u.uSun.value.copy(p.dir).lerp(q.dir,f).normalize()
@@ -54,6 +65,7 @@ export class Lighting {
     u.uLamp.value=this.bulbs
     this.view.history=0
     this.prevLights=this.bulbs
+    this.prevRain=this.rain
     this.prevPower=t
     this.dirty=true
     this.idle=0
@@ -70,7 +82,16 @@ export class Lighting {
     }else this.phase=this.goal
     const changed=this.view.blinds.update(dt)
     const old=this.prevAngle
-    if(this.phase!==this.prevPower||this.prevLights!==this.bulbs)this.apply(this.phase)
+    this.rain=Math.abs(this.rain-this.goalRain)<.001?this.goalRain:mix(this.rain,this.goalRain,1-Math.exp(-dt*3.89))
+    if(this.phase!==this.prevPower||this.prevLights!==this.bulbs||this.rain!==this.prevRain)this.apply(this.phase)
+    const storm=this.rain>.864&&this.allowLightning&&!this.view.photo?.enabled
+    this.stormClock=storm?(this.stormClock+dt)%33.7:0
+    const flash=this.view.uniforms.uFlash
+    const k=this.stormClock-7.784
+    const pulse=storm&&k>0?.39*(1-Math.exp(-k*22))*Math.exp(-k*2.88):0
+    if(storm&&k>1.82&&k-dt<=1.82)this.thunder?.()
+    if(Math.abs(pulse-flash.value)>.002)this.view.history=0
+    flash.value=pulse
     if(changed){
       this.view.uniforms.uBlinds.value=this.view.blinds.value
       if(this.prevAngle===old)this.view.updateSun()
@@ -94,7 +115,7 @@ export class Lighting {
     const i=Math.min(2,Math.floor(this.phase))
     const ev=mix(phases[i].exposure,phases[i+1].exposure,this.phase-i)
     const cabin=MathUtils.smoothstep(pose.z,0,2.95)*(.706-.294*Math.cos(pose.yaw))
-    const target=ev*(1+.582*cabin)
+    const target=ev*(1+.499*cabin)*(1+.186*MathUtils.smoothstep(this.rain,.43,1.))
     this.exposure=mix(this.exposure,target,1-Math.exp(-dt*3.1))
     this.view.uniforms.uExposure.value=this.exposure*2**this.ev
   }

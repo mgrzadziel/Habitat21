@@ -35,4 +35,3 @@ export const ivory=mat(0xdacfb6), bone=mat(0xc9bea5), white=mat(0xebe4d3),
   ledGreen=mat(0x85e08b,.29,0,LED,1.8), ledBlue=mat(0x85edff,.25,0,LED,2),
   ledWhite=mat(0xffebb5,.23,0,LED,2.4), unlit=mat(0x421a12,.27,.12,GLASS),
   phosphor=mat(0xfff9ea,.18,.1,CRT,1.4)
-export const solar=mat(0x293d54,.235,.42,14)

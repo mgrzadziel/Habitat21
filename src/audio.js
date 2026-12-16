@@ -1,14 +1,19 @@
-// The exterior is silent. Cabin sound is generated locally by Web Audio.
+// Machinery, the rain forest and weather are synthesized locally with Web Audio.
+import {FieldSound} from './field-sound.js'
 export class CabinSound {
   constructor() {
     this.enabled=false
     this.context=null
   }
-  setup(){
-    const c=this.context=new AudioContext()
+  setup(context=new AudioContext()){
+    const c=this.context=context
     this.master=c.createGain()
     this.master.gain.value=0
-    this.master.connect(c.destination)
+    const limiter=c.createDynamicsCompressor()
+    limiter.threshold.value=-11
+    limiter.ratio.value=5
+    limiter.attack.value=.008
+    this.master.connect(limiter).connect(c.destination)
     const n=c.sampleRate*5,buf=c.createBuffer(1,n,c.sampleRate)
     let seed=1271,a=buf.getChannelData(0)
     for(let i=0;i<n;i++){
@@ -16,6 +21,7 @@ export class CabinSound {
       a[i]=seed/2147483648-1
     }
     this.noise=buf
+    this.field=new FieldSound(c,this.master,buf)
     const src=c.createBufferSource()
     src.buffer=buf
     src.loop=true
@@ -48,14 +54,17 @@ export class CabinSound {
     if(enabled&&!this.context)this.setup()
     this.enabled=enabled
     const c=this.context
+    clearTimeout(this.suspendTimer)
     if(!c)return
     if(enabled&&c.state==='suspended')await c.resume()
-    this.master.gain.setTargetAtTime(enabled?.62:0,c.currentTime,.11)
+    this.master.gain.setTargetAtTime(enabled?.834:0,c.currentTime,.11)
+    if(!enabled)this.suspendTimer=setTimeout(()=>{if(!this.enabled)c.suspend()},674)
   }
-  update(p){
+  update(p,rain,day,blinds){
     if(!this.enabled)return
     const c=this.context
-    this.air.gain.setTargetAtTime(.094+.054*Math.exp(-((p.z+3)**2)*.24),c.currentTime,.36)
+    this.field.update(p,rain,day,blinds)
+    this.air.gain.setTargetAtTime(.066+.037*Math.exp(-((p.z+3)**2)*.24),c.currentTime,.36)
     this.hum[1].gain.setTargetAtTime(.013+.022*Math.exp(-((p.z+9)**2)),c.currentTime,.41)
   }
   pulse(hz,endHz,vol,len,delay=0,pan=0,noise=false){
@@ -93,6 +102,9 @@ export class CabinSound {
     this.pulse(426,113,.076,.107)
     this.pulse(3411,714,.092,.097,0,0,true)
     this.pulse(2413,1263,.055,.077,.053,0,true)
+  }
+  thunder(){
+    if(this.enabled)this.field.thunder()
   }
   motor(){
     this.click()

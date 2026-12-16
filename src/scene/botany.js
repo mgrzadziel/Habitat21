@@ -13,16 +13,16 @@ function blade(g,mat,start,along,right,bend,w,sub=5,heart=false) {
   function leaf(u,v) {
     const s=2*u-1
     const width=Math.pow(.0001+Math.max(0,Math.sin(PI*v)),heart?.45:.76)*w*(heart?1.65-1.19*v:1.04-.08*v)
-    const crease=width*(s*s*.219-.107*Math.abs(s)+.087*Math.sin(10*v+phase)*s)
+    const crease=width*(s*s*.219-.107*Math.abs(s)+.087*Math.sin(10*v+phase)*s+.023*s*s*Math.sin(23*v+phase))
     const notch=heart?.21*Math.max(0,(.43-v))*s*s:0
     return start.clone().addScaledVector(right,s*width).addScaledVector(along,v-notch)
       .addScaledVector(bend,v*v).addScaledVector(N,crease)
   }
-  for(const k of [1,-1])g.grid(k<0?M.tint(mat,.85):mat,sub>4?4:2,sub,(u,v)=>{
+  for(const k of [1,-1])g.grid(k<0?M.tint(mat,.85):mat,sub>4?6:4,sub>4?10:4,(u,v)=>{
     const a=leaf(u,v)
     const dx=right.clone()
     const n=dx.cross(along.clone().addScaledVector(bend,2*v)).normalize()
-    n.addScaledVector(right,-.43*(2*u-1)).normalize().multiplyScalar(k)
+    n.addScaledVector(right,-.43*(2*u-1)-.087*Math.sin(10*v+phase)).normalize().multiplyScalar(k)
     return [a.addScaledVector(n,.00013),n]
   },null,k<0)
 }

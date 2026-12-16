@@ -11,7 +11,8 @@ export async function inspect({width=1440,height=900,dpr=1,mobile=false}={}) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,hasTouch:mobile,isMobile:mobile})
   const errors=[]
   page.on('console',msg=>{
-    if(msg.type()==='error')errors.push(msg.text())
+    if(msg.type()==='error'||/WebGL: INVALID|Shader Error|failed to compile/i.test(msg.text()))errors.push(msg.text())
+    if(errors.length>6)return
     console.log(msg.type(),msg.text().slice(0,2200))
   })
   page.on('pageerror',msg=>{console.error(msg.message.slice(0,1500));errors.push(msg.message)})

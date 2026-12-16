@@ -5,6 +5,8 @@ import {SUN,FRONT,REAR,ROOMS,CEIL,SIDE} from '../scene/plan.js'
 import {Lighting} from './lighting.js'
 import {Blinds,particles} from './atmosphere.js'
 import {Photo} from './photo.js'
+import {Rainforest} from './forest.js'
+import {weather} from './weather.js'
 const uniform=value=>({value})
 const vertexNormal=/* glsl */`
   void main(){
@@ -44,9 +46,12 @@ export class View {
     this.frame=0
     this.history=0
     this.previous={}
-    const {orbit,coast,steel,paint,art,maps}=textures
+    const {ravine,rainwood,marsh,steel,paint,art,maps}=textures
     const u=this.uniforms={
-      uOrbit:uniform(orbit),uCoast:uniform(coast),uSteel:uniform(steel),uPaint:uniform(paint),uArt:uniform(art),
+      uRavine:uniform(ravine),uWoods:uniform(rainwood),uMarsh:uniform(marsh),
+      uSteel:uniform(steel),uPaint:uniform(paint),uArt:uniform(art),
+      uRain:uniform(.37),uWet:uniform(.69),uFlash:uniform(0),uStill:uniform(false),
+      uCanopy:uniform(null),uTreeMatrix:uniform(new T.Matrix4()),
       uMapA:uniform(maps[0]),uMapB:uniform(maps[1]),uMapC:uniform(maps[2]),uMapD:uniform(maps[3]),
       uTime:uniform(0),uFrame:uniform(0),uBlend:uniform(0),uLamp:uniform(1),uSky:uniform(1.03),uDay:uniform(1),
       uSun:uniform(new T.Vector3(...SUN).normalize()),uPower:uniform(new T.Vector3(10,6.65,3.8)),
@@ -74,8 +79,10 @@ export class View {
       uniforms:u,vertexShader:skyVert,fragmentShader:skyFrag,depthWrite:false,side:T.BackSide
     }))
     this.sky.frustumCulled=false
-    this.sky.renderOrder=10
+    this.sky.renderOrder=20
     scene.add(this.sky)
+    this.forest=new Rainforest(scene,u,textures)
+    this.weather=weather(scene,u)
     this.blinds=new Blinds(scene,u)
     this.dust=particles(u)
     scene.add(this.dust)
@@ -131,21 +138,27 @@ export class View {
     const s=this.scene
     s.overrideMaterial=this.depth
     this.sky.visible=false
+    this.forest.root.visible=false
+    this.weather.visible=false
     this.dust.visible=false
     this.windows.forEach(o=>o.visible=false)
     r.setRenderTarget(this.shadow)
     r.render(s,camera)
     s.overrideMaterial=null
     this.sky.visible=true
+    this.forest.root.visible=true
+    this.weather.visible=true
     this.dust.visible=true
     this.windows.forEach(o=>o.visible=true)
     u.uShadow.value=this.shadow.depthTexture
     r.setRenderTarget(null)
+    this.forest.update(r,true)
     this.history=0
   }
   capture(index=-1){
     const u=this.uniforms
     u.uCapture.value=true
+    this.weather.visible=false
     this.dust.visible=false
     this.windows.forEach(o=>o.visible=false)
     probes.forEach(key=>u[key].value=null)
@@ -154,6 +167,7 @@ export class View {
     })
     probes.forEach((key,i)=>u[key].value=this.probes[i].renderTarget.texture)
     u.uCapture.value=false
+    this.weather.visible=true
     this.dust.visible=true
     this.windows.forEach(o=>o.visible=true)
     this.history=0
@@ -246,6 +260,7 @@ export class View {
     c.updateMatrixWorld()
     const frame=++this.frame
     const photo=this.photo,tracing=photo.available()
+    u.uStill.value=!!tracing
     if(tracing&&photo.done){
       this.pass(this.final,null)
       return
@@ -254,6 +269,7 @@ export class View {
     u.uFrame.value=frame%1024
     if(tracing)photo.lens(time)
     else {
+      this.forest.update(r)
       if(this.quality>0&&(this.history===0||frame%24===0))this.reflect(p)
       if(this.history>0)c.setViewOffset(this.hdr.width,this.hdr.height,jitter(frame%32+1,2),jitter(frame%32+1,3),this.hdr.width,this.hdr.height)
       else c.clearViewOffset()

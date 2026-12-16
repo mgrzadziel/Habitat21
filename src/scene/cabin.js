@@ -257,7 +257,7 @@ function books(g,n){
     g.box(m,x,h*.5,z,w,h,.173,.006)
     g.box(M.parchment,x,h-.007,z-.016,w*.776,.011,.163)
     g.box(M.sand,x,h*.168,z+.087,w*.96,.011,.004)
-    g.at(x,h*.6,z+.088,[0,0,H],()=>g.text(M.parchment,0,0,.001,h*.475,w*.47,['ORBITA','ATOM','PLANETY','CYKL 01','BIBL.','LASER','FOTON'][i%7],i%2?'print':'black'))
+    g.at(x,h*.6,z+.088,[0,0,H],()=>g.text(M.parchment,0,0,.001,h*.475,w*.47,['FLORA','ATLAS','GADY','CYKL 01','PAPROCIE','OWADY','GRZYBY'][i%7],i%2?'print':'black'))
     x+=w+.003
   }
 }

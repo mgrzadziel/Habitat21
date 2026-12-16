@@ -1,4 +1,4 @@
-import {START,ROOMS,roomAt} from './scene/plan.js'
+import {START,ROOMS,VIEWS,roomAt} from './scene/plan.js'
 import {phases} from './render/lighting.js'
 import {Walk} from './walk.js'
 import {CabinSound} from './audio.js'
@@ -13,11 +13,8 @@ const setBar=(input,v)=>{
   input.value=v
   input.style.setProperty('--progress',percent((input.valueAsNumber-Number(input.min))/(Number(input.max)-Number(input.min))))
 }
-const views=[
-  {x:-.024,z:-7.044,y:START.y,yaw:.034,pitch:-.054},
-  {x:.254,z:-1.316,y:START.y,yaw:.239,pitch:-.081},
-  {x:.134,z:.808,y:START.y,yaw:3.119,pitch:-.083}
-]
+const rainName=x=>x===0?'Bez deszczu':x<.45?'Mżawka':x<.865?'Deszcz':'Ulewa'
+const opening=()=>innerWidth/innerHeight<1?{...START,x:-.163,yaw:1.018}:START
 const movement=['KeyA','KeyW','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','PageUp','PageDown','KeyC','ShiftLeft','ShiftRight','ControlLeft','KeyZ']
 const standingMotion=['KeyA','KeyW','KeyS','KeyD','ArrowUp','ArrowDown']
 const pages=['Light','Camera','Photo','Help']
@@ -27,10 +24,13 @@ export class Controls {
     this.view=view
     this.sun=view.lighting
     this.walk=new Walk(g.obstacles)
+    this.walk.reset(opening())
     this.sound=new CabinSound()
     this.p=this.walk.pose
     this.touch=matchMedia('(pointer:coarse)').matches
     this.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.sun.allowLightning=!this.reduced
+    this.sun.thunder=()=>this.sound.thunder()
     this.walk.sway=this.reduced?0:1
     this.walk.onStep=(...args)=>this.sound.foot(...args)
     this.walk.onRoom=i=>this.toast(ROOMS[i].id+'   ·   '+ROOMS[i].name)
@@ -90,6 +90,14 @@ export class Controls {
     this.sun.set(i,immediate||this.reduced)
     this.sound.click()
     if(!this.panel)this.toast(phases[i].name)
+    this.updatePanel()
+  }
+  rain(){
+    const now=this.sun.goalRain
+    const intensity=now>=.864?0:now<.15?.37:1
+    this.sun.setRain(intensity,this.reduced)
+    this.sound.click()
+    this.toast(rainName(intensity))
     this.updatePanel()
   }
   toggleBlinds(){
@@ -246,10 +254,11 @@ export class Controls {
         case 'KeyB':this.toggleBlinds();break
         case 'KeyL':this.lamps();break
         case 'KeyT':this.phase((Math.round(this.sun.goal)+1)%4);break
+        case 'KeyG':this.rain();break
         case 'KeyP':this.save();break
         case 'KeyK':this.photo();break
         case 'KeyE':this.interact();break
-        case 'Digit1':case 'Digit2':case 'Digit3':this.goto(Number(e.code.slice(5))-1);break
+        case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':this.goto(Number(e.code.slice(5))-1);break
         case 'KeyR':this.goto(-1);break
         default:return
       }
@@ -259,9 +268,9 @@ export class Controls {
   }
   goto(n){
     this.seated=false
-    this.walk.reset(n<0?START:views[n])
+    this.walk.reset(n<0?opening():VIEWS[n])
     this.view.history=0
-    this.toast(n<0?'Prześwit':ROOMS[n].id+'  ·  '+ROOMS[n].name)
+    this.toast(n<0?'Habitat 21':n===3?'Śluzy':ROOMS[n].id+'  ·  '+ROOMS[n].name)
   }
   action(){
     if(this.seated)return 'stand'
@@ -331,6 +340,7 @@ export class Controls {
     this.view.uniforms.uGrain.value=.79
     this.view.blinds.set(0,this.reduced)
     this.sun.set(2,this.reduced)
+    this.sun.setRain(.37,this.reduced)
     this.setQuality(1)
     this.toast('Przywrócono ustawienia')
   }
@@ -367,6 +377,7 @@ export class Controls {
     }
     this.ranges={
       phase:[()=>this.sun.phase,v=>this.sun.set(v,true)],
+      rain:[()=>this.sun.goalRain,v=>this.sun.setRain(v,true),v=>v?rainName(v)+' · '+percent(v):rainName(v)],
       bulbs:[()=>this.sun.bulbs,v=>this.sun.bulbs=v],
       blinds:[()=>this.view.blinds.target,v=>this.view.blinds.set(v,true)],
       air:[()=>this.view.uniforms.uAir.value,v=>{this.view.uniforms.uAir.value=v;this.view.history=0}],
@@ -418,7 +429,7 @@ export class Controls {
       const url=URL.createObjectURL(blob)
       const a=document.createElement('a')
       a.href=url
-      a.download='Przeswit-'+ROOMS[roomAt(this.p.z)].name+'-'+Date.now()+'.png'
+      a.download='Habitat21-'+ROOMS[roomAt(this.p.z)].name+'-'+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(url),20000)
       this.toast('Zapisano kadr')
@@ -441,11 +452,11 @@ export class Controls {
     badge.hidden=this.panel||!photo.enabled
     if(!badge.hidden&&badge.lastElementChild.textContent!==photo.status)badge.lastElementChild.textContent=photo.status
     if(this.view.frame%6===0){
-      this.sound.update(p)
+      this.sound.update(p,this.sun.rain,this.view.uniforms.uDay.value,this.view.blinds.value)
       if(this.panel)this.updatePanel()
       const key=this.active?this.action():''
       $('interaction').hidden=!key||(key==='stand'&&!this.touch&&this.seatTime>3)
-      if(key)$('interaction').lastElementChild.textContent=key==='sit'?'Usiądź za sterami':key==='stand'?'Wstań':this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'
+      if(key)$('interaction').lastElementChild.textContent=key==='sit'?'Usiądź przy pulpicie':key==='stand'?'Wstań':this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'
     }
   }
 }

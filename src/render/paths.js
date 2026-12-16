@@ -195,7 +195,7 @@ vec3 indirectSpecular(vec3 position0,vec3 face,vec3 n,vec3 viewDir,vec3 f0,float
     float sunCos=dot(n,uSun);
     if(sunCos>.0&&uDay>.001){
       vec3 light=(uLightMatrix*vec4(p+n*.0025,1.)).xyz*.5+.5;
-      float sun=p.x< -2.57||p.z< -11.45||p.y<-.31?1.:step(light.z-.000092,textureLod(uShadow,light.xy,0.).x);
+      float sun=step(light.z-.000092,textureLod(uShadow,light.xy,0.).x)*canopy(p,2.);
       vec3 F=f0+(1.-f0)*pow(1.-sat(dot(v,normalize(uSun+v))),5.);
       l+=sun*sunCos*uPower*((1.-.92*surf.metal)*surf.base+F*specBRDF(n,uSun,v,rough));
     }

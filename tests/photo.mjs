@@ -28,7 +28,7 @@ try{
   const drawing=Date.now()
   console.log('First samples',drawing-ready)
   if(count>12)await page.screenshot({path:base+'-first.jpg',quality:94})
-  await page.waitForFunction(()=>window.demo.view.photo.done,null,{timeout:Math.max(30000,800*count)})
+  await page.waitForFunction(()=>window.demo.view.photo.done,null,{timeout:Math.max(30000,1400*count*width*width/1000000)})
   const total=Date.now()-drawing
   console.log('Tracing',total,'ms',+(total/(count-2)).toFixed(2),'ms/sample')
   console.log(await page.evaluate(()=>{

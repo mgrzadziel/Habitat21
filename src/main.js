@@ -32,22 +32,25 @@ async function main(){
   })
   canvas.addEventListener('webglcontextrestored',()=>location.reload())
   let then=0,time=0
+  // Fixed instants for repeatable lighting / camera comparisons by the
+  // local verification tools. No control object is exposed in normal use.
+  const clock={fixed:null,freeze:false}
   function tick(t){
     const elapsed=then?(t-then)*.001:0
     const dt=Math.min(.075,elapsed)
     then=t
     time+=dt
-    if(!document.hidden&&!gl.isContextLost()){
+    if(!document.hidden&&!gl.isContextLost()&&!clock.freeze){
       view.measure(elapsed)
       controls.update(dt)
-      view.draw(p,time,controls.walk.zoom)
+      view.draw(p,clock.fixed??time,controls.walk.zoom)
       controls.afterDraw()
     }
     requestAnimationFrame(tick)
   }
   view.draw(p,0)
   if(inspect){
-    window.demo={view,p,controls,move(x,y,z,yaw,pitch){
+    window.demo={view,p,controls,clock,move(x,y,z,yaw,pitch){
       controls.external=true
       controls.seated=false
       controls.walk.reset({x,y,z,yaw,pitch})

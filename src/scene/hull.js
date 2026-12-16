@@ -267,7 +267,7 @@ function sidewalls(g,from,to,id) {
     if(id===1){
       for(let j=-1;j<=1;j++){
         const w=1.84
-        g.at(j*w,1.606,0,()=>windowPane(g,1.411,1.504,.185,[j===-1?half-w+.015:.921,j===1?half-w+.015:.921,1.625,1.328],j===0?0:j===1?2:1))
+        g.at(j*w,1.606,0,()=>windowPane(g,1.411,1.504,.185,[j===-1?half-w+.015:.921,j===1?half-w+.015:.921,1.625,1.328],j===1?2:0))
       }
       for(const i of both){
         g.box(M.ash,.92*i,1.346,.046,.081,2.26,.105,.014)
@@ -275,8 +275,7 @@ function sidewalls(g,from,to,id) {
         for(const y of [.723,1.58,2.285])g.box(M.darkBronze,.92*i,y,.116,.106,.066,.123,.005)
       }
     }else if(id===0) {
-      g.at(0,1.492,0,()=>windowPane(g,2.617,1.477,.293,[half+.019,half+.019,1.511,1.442],1))
-      g.box(M.steel,.31,1.49,-.091,.047,1.52,.146,.008)
+      g.at(0,1.492,0,()=>windowPane(g,2.617,1.477,.293,[half+.019,half+.019,1.511,1.442]))
     }else{
       g.at(-.58,0,0,()=>bullseye(g,.414,1.71,0,[half-.58+.01,half+.58+.01,1.723,1.225],true))
       for(const k of both)g.box(M.steel,k*1.632,1.47,.038,.059,2.85,.074,.009)
@@ -294,7 +293,7 @@ export function hull(g) {
     sidewalls(g,from,to,id)
   }
   hatch(g,0,['03   KABINA','02   PRACOWNIA'])
-  hatch(g,LAB,['02   PRACOWNIA','01   MOSTEK'])
+  hatch(g,LAB,['02   PRACOWNIA','01   OBSERWATORIUM'])
   g.section('Panorama',()=>bullseye(g,1.132,1.474,FRONT,[2.053,2.053,1.494,1.466]))
   g.section('Rufa',()=>g.at(0,1.568,REAR,[0,PI,0],()=>windowPane(g,2.52,1.433,.27,[2.045,2.045,1.586,1.371])))
   g.block(0,FRONT+.045,SIDE*2,.09)

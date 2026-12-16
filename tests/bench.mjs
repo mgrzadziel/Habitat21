@@ -16,7 +16,9 @@ try{
       const mean=+((samples.slice(5).reduce((a,b)=>a+b)/55)).toFixed(2)
       return {mean,rate:+(1000/mean).toFixed(1),worstFrames:samples.slice(5).sort((a,b)=>b-a).slice(0,5)}
     }
-    const stationary=await run(false),walk=await run(true)
+    const stationary=await run(false)
+    window.demo.controls.goto(3)
+    const walk=await run(true)
     return {stationary,walk,resources:view.renderer.info.memory}
   })
   console.log(result)

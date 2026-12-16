@@ -119,5 +119,5 @@ export function details(g){
   g.section('Wymiennik ciepła',()=>cooling(g))
   g.section('Osprzęt pracowni',()=>labCase(g))
   g.section('Oznakowanie',()=>airlocks(g))
-  g.section('Osprzęt mostka',()=>bridge(g))
+  g.section('Osprzęt obserwatorium',()=>bridge(g))
 }

@@ -1,4 +1,6 @@
 import {station} from '../src/scene/station.js'
+import {forestGeometry} from '../src/scene/exterior.js'
+import sharp from 'sharp'
 import {STRIDE,WIDTH} from '../src/scene/forge.js'
 import {SUN,SUN_B,SUN_C} from '../src/scene/plan.js'
 import {mkdirSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs'
@@ -36,7 +38,33 @@ for(const data of [
   vertices,triangles,colors,new Float32Array(g.lights.flat()),samples.subarray(0,WIDTH*h*6)
 ]){writeSync(fd,data);digest.update(data)}
 closeSync(fd)
+// A second acceleration structure lets the baker look beyond a window.
+// Store leaf coordinates as well as indices for alpha-tested intersections.
+const forest=forestGeometry()
+const {data:fronds,info}=await sharp('assets/art/fronds.png').ensureAlpha().raw().toBuffer({resolveWithObject:true})
+const size=forest.groups.reduce((n,g)=>n+g.attributes.position.count,0)
+const faces=forest.groups.reduce((n,g)=>n+g.index.count/3,0)
+const xyz=new Float32Array(size*3),uvt=new Float32Array(size*3),index=new Uint32Array(faces*3)
+let cursor=0,elem=0
+for(const mesh of forest.groups){
+  const {position,uv,growth}=mesh.attributes
+  xyz.set(position.array,3*cursor)
+  for(let i=0;i<position.count;i++){
+    const j=3*(cursor+i)
+    uvt[j]=uv.getX(i)
+    uvt[j+1]=uv.getY(i)
+    uvt[j+2]=growth.getX(i)
+  }
+  for(const i of mesh.index.array)index[elem++]=cursor+i
+  cursor+=position.count
+}
+fd=openSync('.work/forest.bin','w')
+for(const data of [new Uint32Array([size,faces,info.width,info.height]),xyz,uvt,index,fronds]){
+  writeSync(fd,data);digest.update(data)
+}
+closeSync(fd)
+console.log('Rainforest',size,'vertices,',faces,'triangles,',forest.leaves,'leaves')
 writeFileSync('.work/meta.json',JSON.stringify({
-  height:h,width:WIDTH,count:n,objects:g.count,triangles:nt,lights:g.lights.length,
+  height:h,width:WIDTH,count:n,objects:g.count,triangles:nt,lights:g.lights.length,forestTriangles:faces,leaves:forest.leaves,
   samplesPerPoint:Number(process.argv[2]||256),bounces:Number(process.argv[3]||4),hash:digest.digest('hex')
 }))

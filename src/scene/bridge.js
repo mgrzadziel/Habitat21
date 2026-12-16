@@ -71,20 +71,20 @@ function chair(g){
     g.box(M.slate,0,.322,.111,.392,.332,.031,.023)
     g.box(M.gunmetal,0,.323,.127,.372,.315,.019,.009)
     g.box(M.leather,0,.325,.141,.327,.282,.018,.008)
-    g.text(M.white,0,.419,.152,.173,.038,'PILOT    /    01','black')
+    g.text(M.white,0,.419,.152,.173,.038,'HABITAT   21','black')
     g.at(0,.266,.156,[0,0,-.015],()=>pouch(g,.288,.139,.079,M.webbing,''))
     handle(g,0,.509,.105,.214,.073,.013,M.nickel)
   })
 }
-function autopilot(g) {
+function observatory(g) {
   // Inclined equipment shelf, independently fastened bays and wrist rest.
   g.box(M.charcoal,0,.899,-.061,2.496,.329,.451,.026)
   g.box(M.slate,0,.842,.091,2.487,.182,.431,.027)
   g.box(M.darkHide,0,.851,.398,2.551,.077,.094,.038)
   g.at(0,1.017,.134,[-.591,0,0],()=>{
     g.box(M.sand,0,0,-.021,2.529,.468,.088,.024)
-    g.at(0,0,.041,()=>unit(g,0,0,0,.601,.426,'screen','NAWIGACJA   /   K-1',M.charcoal,0))
-    g.at(-.588,0,.041,()=>unit(g,0,0,0,.551,.426,'screen','CENTROWANIE',M.charcoal,3))
+    g.at(0,0,.041,()=>unit(g,0,0,0,.601,.426,'screen','DOLINA   /   SEKTOR I',M.charcoal,0))
+    g.at(-.588,0,.041,()=>unit(g,0,0,0,.551,.426,'screen','NASŁUCH',M.charcoal,3))
     g.at(.588,0,.041,()=>unit(g,0,0,0,.551,.426,'screen','STAN    /    MODUŁY',M.charcoal,2))
     for(const i of both){
       const x=1.054*i
@@ -98,7 +98,7 @@ function autopilot(g) {
         lampDot(g,s,-.049,.066,j%3===0?M.ledAmber:M.unlit)
         g.text(M.ivory,s,-.168,.068,.047,.015,'P-'+(j+4),'black')
       }
-      g.text(M.white,x,.181,.068,.221,.021,i<0?'PUŁAP  /  METRY':'ODCHYLENIE','black')
+      g.text(M.white,x,.181,.068,.221,.021,i<0?'TEMP.   /   °C':'WILGOTNOŚĆ','black')
     }
     for(const k of both)handle(g,.878*k,.014,.026,.284,.081,.013,M.steel,true)
   })
@@ -124,7 +124,7 @@ function consoleDeck(g) {
       g.text(M.white,0,.164,.371,.211,.052,i<0?'KANAŁ  A':'KANAŁ  B','red')
       g.rod(M.black,[0,0,.365],[0,.089,.382],.023,10)
     })
-    autopilot(g)
+    observatory(g)
     g.tube(M.rubber,[[-.622,.417,-.27],[-.374,.352,-.235],[-.144,.103,-.183],[.164,.123,-.141],[.494,.529,-.288],[.663,.64,-.336]],.025,22,10)
     for(const k of both){
       g.box(M.gunmetal,k*.204,.122,.105,.179,.235,.224,.017)
@@ -141,7 +141,7 @@ function consoleDeck(g) {
       louvres(g,M.sage,0,.636,.392,.357,.376,16)
       g.at(0,1.306,.137,[-.221,0,0],()=>{
         g.box(M.bone,0,0,-.188,.497,.534,.433,.026)
-        unit(g,0,.103,.038,.463,.287,'dial','TRYM     /     OŚ '+(k<0?'X':'Y'),M.slate,k<0?1:3)
+        unit(g,0,.103,.038,.463,.287,'dial','CZUJNIK     /     '+(k<0?'X':'Y'),M.slate,k<0?1:3)
         unit(g,0,-.13,.038,.463,.169,'toggle','ZASILANIE',M.putty)
       })
       g.block(0,.062,.609,.927)
@@ -229,7 +229,7 @@ function overhead(g) {
   g.at(0,2.399,-9.957,[.363,0,0],()=>{
     g.box(M.charcoal,0,0,-.136,1.754,.339,.391,.024)
     g.box(M.bone,0,-.006,.032,1.697,.297,.107,.026)
-    unit(g,-.531,0,.094,.52,.264,'dial','WYSOKOŚĆ',M.slate,2)
+    unit(g,-.531,0,.094,.52,.264,'dial','OPADY',M.slate,2)
     unit(g,0,0,.094,.528,.261,'graph','PRZEPŁYW',M.charcoal)
     unit(g,.531,0,.094,.52,.264,'toggle','MODUŁ     K',M.ash)
     for(const k of both) {
@@ -247,12 +247,12 @@ function overhead(g) {
   })
 }
 export function bridge(g) {
-  g.section('Fotel nawigatora',()=>{
+  g.section('Fotel obserwatora',()=>{
     g.at(.321,0,-9.121,[0,.419,0],()=>chair(g))
     g.block(.36,-9.092,.86,.848)
   })
-  g.section('Pulpit nawigacyjny',()=>consoleDeck(g))
-  g.section('Nawigacja',()=>starboard(g))
+  g.section('Pulpit obserwacyjny',()=>consoleDeck(g))
+  g.section('Pomiary',()=>starboard(g))
   g.section('Obserwacja',()=>port(g))
   g.section('Panel górny',()=>overhead(g))
 }

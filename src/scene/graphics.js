@@ -68,14 +68,14 @@ function display(c,id){
   const colors=['#a6f5be','#ffc36a','#9cdde0','#f2974b','#bde9a4','#c7e9be','#dfd8ac','#78deb2']
   const hi=colors[id%colors.length]
   const mid=hi+'ab',dim=hi+'46',trace=hi+'20',white='#eaf4d3'
-  const captions=['PLAN ORBITY','MONITOR RMS','UKŁADY STACJI','CENTROWANIE','ZASILANIE','ŁĄCZNOŚĆ','ORIENTACJA','KONTROLA LOTU','TERMOSTATY','PASMO 3','PODTRZYMANIE','SYNC / RX','HODOWLA','REJESTR','OBIEG WODY','IMU']
+  const captions=['MAPA DOLINY','DRGANIA GRUNTU','MODUŁY BAZY','NASŁUCH','ZASILANIE','ŁĄCZNOŚĆ','SZLAK TERENOWY','PRZEPŁYWY','TERMOSTATY','PASMO 3','FILTRY','SYNC / RX','HODOWLA','REJESTR','OBIEG WODY','RADAR OPADÓW']
   line(0,0,512,384,'#091211')
   line(0,0,512,384,hi+'0c')
   box(14,12,484,358,dim)
   line(16,46,480,2,mid)
   text(27,31,String(id+1).padStart(2,'0')+'   '+captions[id],hi,19)
-  text(481,31,'ORB   5187',mid,16,'right')
-  text(26,353,'●  NOM   /   K-24',mid,15)
+  text(481,31,'HABITAT  21',mid,16,'right')
+  text(26,353,'●  REJ   /   K-24',mid,15)
   text(386,352,'T +',hi,16,'right')
   line(16,333,480,2,dim)
   function graph(x,y,w,h,freq,salt,clr){
@@ -100,24 +100,54 @@ function display(c,id){
       for(let j=0;j<9;j++)line(x+82+j*6,y+i*20-6,4,11,j<=stop?col:trace)
     }
   }
-  switch(id%6) {
-    case 0:{
-      const R=112
-      grid(24,62,307,252,11,8)
-      circle(174,184,R,hi,2)
-      c.save();c.translate(174,184);c.rotate(-.27)
-      for(let j=-2;j<3;j++){
-        c.beginPath();c.ellipse(0,0,Math.abs(j)*41+13,R,0,0,TAU)
-        c.strokeStyle=dim;c.stroke()
-        c.beginPath();c.ellipse(0,j*40,Math.sqrt(R*R-j*j*1600),8+j*4,0,0,TAU);c.stroke()
+  if(id===12){
+    grid(25,60,277,256,11,10)
+    const o=[96,304]
+    for(let i=0;i<42;i++){
+      const t=i/42,x=o[0]+87*t+59*t*t,y=o[1]-310*t+69*t*t
+      const a=i%2===0?-.395:-1.914
+      const r=sin(t*3.1)**.68*91+6
+      const pts=[[x,y]]
+      for(let j=1;j<=16;j++){
+        const k=j/16
+        pts.push([x+r*k*cos(a)+sin(k*3.14)*14,y+r*k*sin(a)-sin(k*3.14)*12])
       }
-      stroke([[-104,-38],[-74,-55],[-31,-88],[4,-72],[31,-82],[57,-55],[73,-52],[104,-35],[96,-23],[70,-26],[58,8],[33,-15],[13,-8],[-1,-23],[-24,-8],[3,15],[15,64],[-15,98],[-25,56],[-48,35],[-65,32],[-78,15],[-52,-14],[-71,-31]],dim,2,true)
-      c.rotate(-.22)
-      c.beginPath();c.ellipse(0,0,162,63,0,0,TAU);c.strokeStyle=white;c.lineWidth=2;c.stroke()
+      stroke(pts,hi+'5a',6*sin(t*3.1)+.9);stroke(pts,hi,1.12)
+      line(x-1,y,4,8,white)
+    }
+    box(73,116,166,135,mid)
+    text(329,84,'SPORA 7',hi,24)
+    text(329,118,'18 D   +42%',white,17)
+    bars(329,158,5);graph(329,259,143,52,1.5,.1,hi)
+  }else switch(id%6) {
+    case 0:{
+      // Isohypses follow both banks. Sample stations, the trail and the
+      // animated base marker are all located in this same coordinate system.
+      grid(24,62,306,252,9,7)
+      c.save()
+      c.beginPath();c.rect(24,62,306,252);c.clip()
+      const stream=y=>162+41*cos(y*.0305)+13*sin(y*.056)-.21*(y-182)
+      for(let j=-15;j<=15;j++){
+        let pts=[]
+        for(let y=60;y<318;y+=2){
+          const x=stream(y)+j*(10.7+1.93*sin(y*.031+j*.21)+1.2*sin(y*.091-j*.41))
+            +Math.min(1,Math.abs(j)*.25)*(6*sin(y*.081+j*.56)+2.6*cos(y*.177+j*.45))
+          pts.push([x,y])
+        }
+        stroke(pts,j===0?'#84e5e6':j%4===0?mid:dim,j===0?6:j%4===0?1.9:1.28)
+      }
+      const path=[[56,243],[119,211],[172,178],[201,125],[254,107],[288,132]]
+      c.setLineDash([6,5]);stroke(path,white,2.4);c.setLineDash([])
+      for(const [x,y] of path){line(x-4,y-4,9,9,'#061211');box(x-4,y-4,9,9,white,2)}
+      circle(172,178,12,hi,1.8)
+      text(45,76,'N',hi,17,'center')
+      stroke([[39,107],[45,87],[51,107],[45,102]],hi,1,true)
+      line(253,297,63,3,white);text(282,285,'200 m',white,13,'center')
       c.restore()
-      text(352,73,'H = 408',hi,24)
-      text(352,102,'V = 7.61',mid,19)
-      text(352,134,'51° 38′',white,16)
+      box(24,62,306,252,mid)
+      text(348,78,'SEKTOR I',hi,21)
+      text(348,106,'H   428 m',white,17)
+      text(348,134,'RH        %',mid,18)
       bars(345,166,6)
       graph(344,286,138,39,2.4,.7,hi)
       break
@@ -133,14 +163,21 @@ function display(c,id){
       break
     }
     case 2:{
-      const blocks=[[28,146,91,51],[119,147,164,50],[282,153,41,38],[185,66,34,81],[182,198,41,109],[24,77,83,56],[24,210,83,78],[240,72,80,61],[240,210,80,92]]
-      blocks.forEach(([x,y,w,h],j)=>{
-        box(x,y,w,h,j===0||j===3||j===4?white:hi,1.7)
-        grid(x,y,w,h,j>4?8:4,6)
-        if(j>4)stroke([[x,y],[x+w,y+h]],dim)
-      })
-      for(let i=0;i<5;i++)circle(134+i*29,172,10,mid)
-      text(342,77,'SZYN. A',hi,16)
+      grid(26,65,296,246,12,10)
+      line(39,155,270,43,dim)
+      for(const [i,x,w] of [[1,38,77],[2,123,100],[3,231,77]]){
+        c.beginPath();c.roundRect(x,141,w,71,16);c.fillStyle='#0c1918';c.fill()
+        c.strokeStyle=hi;c.lineWidth=2;c.stroke()
+        for(let j=0;j<3;j++)box(x+14+j*(w-40)*.5,147,13,9,mid)
+        line(x+8,193,w-16,3,dim)
+        text(x+w*.5,176,'0'+i,white,19,'center')
+        const y=i===2?93:264
+        line(x+w*.5,176+(y>176?36:-36),2,y>176?38:-36,hi)
+        circle(x+w*.5,y,11,white,2)
+        circle(x+w*.5,y,4,hi,4)
+        circle(x+w*.5,y,20,dim,1.6)
+      }
+      text(342,77,'CZUJNIKI',hi,16)
       bars(339,109,9)
       text(342,305,'101.3 kPa',white,19)
       break
@@ -158,14 +195,14 @@ function display(c,id){
       for(let i=0;i<24;i++)line(96+noise()*149,106+noise()*177,3.8,3.8,white)
       box(125,101,29,28,white)
       text(342,94,'032.7',hi,34)
-      text(346,129,'ΔV  K  /  L',mid,16)
+      text(346,129,'SEKTOR  /  A',mid,16)
       bars(339,165,7)
       break
     }
     case 4:{
       for(let row=0;row<2;row++)for(let j=0;j<3;j++){
         const x=28+j*154,y=61+row*134
-        box(x,y,145,124,dim);text(x+9,y+18,['U / V','I / A','T / K','BAT 1','BAT 2','GEN.'][j+row*3],hi,16)
+        box(x,y,145,124,dim);text(x+9,y+18,['U / V','I / A','T / °C','BAT 1','BAT 2','GEN.'][j+row*3],hi,16)
         text(x+9,y+53,(row?28+noise():23+noise()*16).toFixed(2),white,32)
         graph(x+10,y+72,125,41,1.3,5.7*noise(),hi)
       }

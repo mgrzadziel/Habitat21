@@ -140,11 +140,11 @@ export class Photo {
     r.setRenderTarget(this.buffer)
     // Early Z limits expensive ray queries to the visible surface.
     s.overrideMaterial=this.depth
-    view.sky.visible=false;view.dust.visible=false
+    view.sky.visible=false;view.dust.visible=false;view.forest.root.visible=false;view.weather.visible=false
     for(const window of view.windows)window.visible=false
     r.render(s,c)
     s.overrideMaterial=null
-    view.sky.visible=true;view.dust.visible=true
+    view.sky.visible=true;view.dust.visible=true;view.forest.root.visible=true;view.weather.visible=true
     for(const window of view.windows)window.visible=true
     for(const m of this.meshes)m.material=this.material
     r.autoClear=false

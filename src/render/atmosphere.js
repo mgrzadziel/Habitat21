@@ -105,6 +105,8 @@ export function particles(uniforms){
         vec3 p=position+.113*vec3(sin(t*.57+aPhase.z*53.),sin(t*.72),sin(t*.42+aPhase.x));
         vec3 l=(uLightMatrix*vec4(p,1.)).xyz*.5+.5;
         float test=step(l.z,textureLod(uShadow,l.xy,0.).r);
+        vec3 canopyPoint=(uTreeMatrix*vec4(p,1.)).xyz*.5+.5;
+        test*=step(canopyPoint.z,textureLod(uCanopy,canopyPoint.xy,0.).r);
         vec4 mv=viewMatrix*vec4(p,1.);
         float d=max(.031,-mv.z);
         float closeFade=smoothstep(.09,.47,d);

@@ -1,10 +1,10 @@
 import {pathShader} from './paths.js'
 
 export const shared=/* glsl */`
-uniform float uTime,uFrame,uBlend,uLamp,uSky,uDay,uBlinds;
+uniform float uTime,uFrame,uBlend,uLamp,uSky,uDay,uBlinds,uRain,uWet,uFlash;
 uniform vec3 uSun,uPower;
-uniform mat4 uLightMatrix;
-uniform sampler2D uShadow,uCoast,uOrbit,uSteel,uPaint,uArt,uMapA,uMapB,uMapC,uMapD;
+uniform mat4 uLightMatrix,uTreeMatrix;
+uniform sampler2D uShadow,uCanopy,uRavine,uWoods,uMarsh,uSteel,uPaint,uArt,uMapA,uMapB,uMapC,uMapD;
 float sat(float v){return clamp(v,0.,1.);}
 float sq(float v){return v*v;}
 float luma(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}
@@ -14,6 +14,21 @@ float hash(vec2 p){
   return fract((p3.x+p3.y)*p3.z);
 }
 float interleaved(vec2 uv) {return fract(52.982*.99996*fract(dot(uv,vec2(.06711056,.00583715))));}
+float canopy(vec3 pos,float scale){
+  vec3 p=(uTreeMatrix*vec4(pos,1.)).xyz*.5+.5;
+  if(max(abs(p.x-.5),abs(p.y-.5))>.496)return .441;
+  float z=p.z-.000198;
+  float gap=step(z,textureLod(uCanopy,p.xy,0.).x);
+  float a=interleaved(pos.xy*571.6+pos.z*273.2+uFrame*3.13)*6.2831853;
+  vec2 step0=vec2(cos(a),sin(a))*scale/vec2(textureSize(uCanopy,0));
+  float m=gap;
+  for(int j=0;j<7;j++){
+    float r=sqrt((float(j)+.47)*.143);
+    m+=step(z,textureLod(uCanopy,p.xy+step0*r,0.).x);
+    step0=mat2(-.737369,.67549,-.67549,-.737369)*step0;
+  }
+  return m*.125;
+}
 vec4 lighting(vec2 p,vec3 world){
   vec2 addr=abs(p)/vec2(textureSize(uMapA,0));
   vec4 a=textureLod(uMapA,addr,0.);
@@ -24,40 +39,37 @@ vec4 lighting(vec2 p,vec3 world){
   vec3 sky=vec3(a.a,d.a,b.a*1.25);
   vec3 bounced=mix(a.rgb,uBlend>0.?b.rgb:d.rgb,abs(uBlend))/1.65;
   float cover=(1.-smoothstep(-.4,.78,world.z))*smoothstep(-10.2,-7.7,world.z);
-  vec3 result=(bounced*uPower+sky*uSky)*(1.-.72*cover*uBlinds)+4.*c.rgb*uLamp;
+  vec3 result=(bounced*uPower+sky*(uSky+uFlash*1.52))*(1.-.72*cover*uBlinds)+4.*c.rgb*uLamp;
   return vec4(result,c.a);
 }
 `
 export const backdrop=/* glsl */`
 vec3 exterior(vec3 d){
-  float lat=asin(clamp(dot(d,normalize(vec3(.213,1.,.049))),-1.,1.));
-  vec2 axis=mat2(.7071068,.7071068,-.7071068,.7071068)*vec2(d.x,d.z);
-  float lon=atan(axis.x,-axis.y),back=atan(-axis.x,axis.y);
-  float drift=.024*sin(.011*uTime);
-  float a=lon*.263+drift,b=back*.263+drift;
-  float v=.142-lat*.97;
-  #ifdef PATH_TRACING
-    vec3 texA=textureLod(uOrbit,vec2(.5+a,v+.182*a*a),1.).rgb;
-    vec3 texB=textureLod(uCoast,vec2(.5+b,v-.043+.201*b*b),1.).rgb;
-  #else
-    vec3 texA=texture(uOrbit,vec2(.5+a,v+.182*a*a)).rgb;
-    vec3 texB=texture(uCoast,vec2(.5+b,v-.043+.201*b*b)).rgb;
-  #endif
-  vec3 tex=mix(texA,texB,smoothstep(1.38,1.77,abs(lon)));
-  vec3 ocean=pow(max(vec3(.001),tex),vec3(2.15));
-  ocean=mix(ocean,vec3(luma(ocean)),.26);
+  // The skyline, canopy and floodplain lie at different effective distances.
+  // Their bearings are aligned in world space, including in secondary rays.
+  vec3 a=normalize(d+(cameraPosition-vec3(0.,1.32,-10.9))/96.);
+  vec3 b=normalize(d+(cameraPosition-vec3(-2.,1.37,-3.22))/38.);
+  vec3 c=normalize(d+(cameraPosition-vec3(0.,1.52,5.45))/35.);
+  vec2 uv0=vec2(.506+.371*atan(a.x,-a.z),.445-asin(a.y)*.678);
+  vec2 uv1=vec2(.485+.496*atan(-b.z,-b.x),.446-asin(b.y)*.91);
+  vec2 uv2=vec2(.511+.466*atan(-c.x,c.z),.481-asin(c.y)*.883);
+  vec3 valley=textureLod(uRavine,uv0,.0).rgb;
+  vec3 forest=textureLod(uWoods,uv1,.0).rgb;
+  vec3 marsh=textureLod(uMarsh,uv2,.0).rgb;
+  float split=smoothstep(-.123,.133,abs(d.z)-abs(d.x));
+  vec3 tex=mix(forest,d.z<0.?valley:marsh,split);
+  vec3 sky=pow(max(vec3(.001),tex),vec3(2.15));
+  sky=mix(sky,vec3(luma(sky)),.178);
+  float shade=1.-.81*smoothstep(.38,1.,-d.y);
+  vec3 lit=sky*(1.116+uSky*.378)*vec3(.947,1.041,.953)+vec3(.008,.028,.021);
+  lit*=1.-.19*split*step(.0,-d.z);
+  float storm=smoothstep(.436,.99,uRain);
+  lit=mix(lit,(sky*.581+vec3(.025,.051,.056))*vec3(.662,.942,1.026),storm);
+  lit=mix(lit,vec3(.409,.623,.493),.21*smoothstep(.516,1.,d.y));
   float q=length(d-uSun);
-  float haze=exp(-abs(lat)*5.5);
-  vec3 sky=vec3(.001,.002,.003)+vec3(.02,.047,.09)*haze*haze;
-  vec2 cell=vec2(d.x+.7*d.z,lat)*279.;
-  float star=smoothstep(.988,1.,hash(floor(cell)));
-  sky+=star*exp(-dot(fract(cell)-.5,fract(cell)-.5)*32.)*.42;
-  vec3 earth=vec3(1.,.97,.91)*ocean*2.35+vec3(.056,.116,.17)*haze;
-  vec3 lit=mix(earth,sky,smoothstep(.055,.122,lat));
-  lit+=vec3(1.,.66,.31)*(5.3*exp(-q*13.)+.125*exp(-q*2.7));
-  lit+=vec3(1.,.87,.66)*(44.*exp(-q*148.)+180.*(1.-smoothstep(.004,.006,q)));
-  vec3 dark=vec3(.035,.07,.155)*(ocean.r+.24)+haze*haze*vec3(.01,.033,.081);
-  return mix(dark+sky*.16,lit,uDay);
+  lit+=uPower*(.49*exp(-q*17.)+.007*exp(-q*5.)+3.1*exp(-q*128.));
+  vec3 dark=vec3(.007,.027,.059)*(.16+luma(sky)*2.1)+sky*vec3(.009,.013,.028);
+  return shade*(mix(dark,lit,uDay)+uFlash*vec3(.58,.88,1.191)*(.7+sky));
 }
 `
 export const vertex=/* glsl */`
@@ -147,7 +159,8 @@ float digit(vec2 p,int n,float aa){
 vec3 crtDisplay(vec3 art,vec2 uv,float seed){
   vec2 panel=vec2(uv.x*4096.-2048.,uv.y*4096.);
   vec2 p=mod(panel,vec2(512.,384.));
-  int id=int(floor(panel.x/512.)+4.*floor(panel.y/384.))%6;
+  int channel=int(floor(panel.x/512.)+4.*floor(panel.y/384.));
+  int id=channel%6;
   float aa=clamp(fwidth(panel.x)*.46,.18,2.1);
   float scan=sin(p.y*3.141592)*.073*(1.-smoothstep(.5,2.,aa));
   float refresh=fract(p.y/384.-uTime*.173+seed*.61);
@@ -165,10 +178,13 @@ vec3 crtDisplay(vec3 art,vec2 uv,float seed){
     }
     art+=vec3(.458,.705,.465)*k;
   }
-  if(id==0){
-    float a=.57+uTime*.066;
-    vec2 dotPos=vec2(174.,184.)+mat2(.882,-.471,.471,.882)*vec2(162.*cos(a),63.*sin(a));
-    art+=vec3(.851,1.,.774)*(1.-smoothstep(4.,6.,length(p-dotPos)));
+  if(id==0&&channel!=12){
+    float cycle=fract(uTime*.565);
+    float d=distance(p,vec2(172.,178.));
+    float echo=(1.-smoothstep(1.,3.,abs(d-48.*cycle)))*(1.-cycle);
+    art+=vec3(.851,1.,.774)*(1.-smoothstep(4.,6.,d)+echo);
+    int rh=int(77.+22.*sqrt(uRain));
+    art+=vec3(.588,.865,.66)*(digit(p-vec2(407.,134.),rh/10,aa)+digit(p-vec2(419.,134.),rh%10,aa));
   }
   if(id==3) {
     vec2 a=p-vec2(170.,186.);
@@ -291,10 +307,17 @@ void main(){
   }
   if(type==9){
     float s=abs(vST.z*2.-1.),t=vST.w;
-    float edgeRib=1.-smoothstep(.0,.091,s);
-    float lateral=pow(.5+.5*cos((t-s*.195)*57.),13.);
-    base*=.74+.39*t+.22*wear+.1*lateral+.48*edgeRib;
-    base+=vec3(.012,.017,.002)*t*(1.-s);
+    float edgeRib=1.-smoothstep(.004,.061,s);
+    float z=t-s*(.316-.167*t)+s*s*.066;
+    float lateral=pow(.5+.5*cos(z*48.+2.*sin(t*3.)),14.);
+    float tissue=texture(uPaint,vec2(z*1.72,s)+seed).g;
+    float fibers=pow(.5+.5*cos(z*234.+s*18.),4.);
+    float veins=(lateral*.35+.89*edgeRib)*(1.-.73*s);
+    base*=.316+.43*t+.46*wear+.374*tissue+fibers*.052+.12*sin(z*48.);
+    base+=vec3(.053,.081,.013)*veins;
+    base*=vec3(1.,.992,1.16);
+    rough=.366+.38*wear-.13*edgeRib;
+    h+=.000169*veins+.000043*fibers;
   }
   base*=markings;
   if(led)emit*=markings;
@@ -304,7 +327,7 @@ void main(){
   vec3 rx=cross(dpdy,face),ry=cross(face,dpdx);
   float det=dot(dpdx,rx);
   vec3 bump=(dFdx(h)*rx+dFdy(h)*ry)*sign(det)/max(1.e-10,abs(det));
-  if(type<5||type==11)n=normalize(face-clamp(bump,vec3(-.25),vec3(.25)));
+  if(type<5||type==11||type==9)n=normalize(face-clamp(bump,vec3(-.25),vec3(.25)));
   vec3 sunDirection=uSun;
   #ifdef PATH_TRACING
     sunDirection=sampleSun();
@@ -314,18 +337,22 @@ void main(){
   vec3 F=f0+(1.-f0)*pow(1.-sat(dot(v,normalize(sunDirection+v))),5.);
   vec3 color=base*gi.rgb*(1.-.52*metal);
   color+=base*(.0011+.0037*occ);
-  bool outside=pos.x< -2.57||pos.z< -11.45||pos.y<-.31;
   vec3 direct=vec3(0.);
   if(nl>0.&&uDay>.001){
     #ifdef PATH_TRACING
       float s=visibleSun(pos,face,sunDirection);
     #else
-      float s=outside?1.:shade(pos,face,max(.015,dot(face,uSun)),interleaved(gl_FragCoord.xy+uFrame*5.5882));
+      float s=shade(pos,face,max(.015,dot(face,uSun)),interleaved(gl_FragCoord.xy+uFrame*5.5882));
     #endif
-    direct=s*uPower*nl;
+    if(s>.001){
+      vec3 l=(uTreeMatrix*vec4(pos,1.)).xyz*.5+.5;
+      float blocker=clamp((l.z-textureLod(uCanopy,l.xy,0.).x)*76.,0.,12.);
+      float leaves=canopy(pos,1.95+blocker*.533);
+      direct=s*uPower*nl*mix(vec3(.01,.021,.007),vec3(1.),leaves);
+    }
     color+=direct*((1.-metal*.92)*base+F*specBRDF(n,sunDirection,v,rough));
   } else if(type==9) {
-    color+=base*max(0.,-nl)*uPower*.39*shade(pos,-face,.6,.5);
+    color+=base*max(0.,-nl)*uPower*.39*shade(pos,-face,.6,.5)*canopy(pos,3.);
   }
   vec3 fres=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
   #ifdef PATH_TRACING
@@ -334,7 +361,7 @@ void main(){
   else color+=fres*gi.rgb*.741;
   #else
   vec3 refl=gi.rgb*.741;
-  if(!uCapture&&!outside&&rough<.89){
+  if(!uCapture&&rough<.89){
     vec3 bounced=reflect(-v,n);
     vec3 env=environment(pos,bounced,rough);
     if(type==2&&face.y>.94&&pos.y<.03&&uMirrorValid&&!uReflecting){
@@ -369,7 +396,7 @@ export const skyFrag=/* glsl */`
 ${shared}
 ${backdrop}
 varying vec3 ray;
-void main(){gl_FragColor=vec4(exterior(normalize(ray)),1.);}
+void main(){gl_FragColor=vec4(exterior(normalize(ray)),0.);}
 `
 export const fullscreen=/* glsl */`
 varying vec2 st;
@@ -387,9 +414,9 @@ void main(){
   vec3 d=reflect(-v,n);
   vec3 c=environment(vPos,d,.097);
   float scratch=texture(uSteel,vST.zw*.628+.21).r;
-  float opacity=.11+.395*pow(1.-noV,4.)+max(0.,scratch-.29)*.41;
+  float opacity=.073+.327*pow(1.-noV,4.)+max(0.,scratch-.29)*.29;
   float glint=pow(max(0.,dot(-v,uSun)),38.)*uDay;
   vec3 sun=vec3(1.,.693,.38)*(pow(scratch*2.7,3.)+.17)*glint*3.1;
-  gl_FragColor=vec4(c+sun+vec3(.104,.12,.099)*uSky,opacity);
+  gl_FragColor=vec4(c+sun+vec3(.028,.036,.03)*uSky,opacity);
 }
 `

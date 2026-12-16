@@ -2,7 +2,7 @@ import {PI,H,TAU,V} from './forge.js'
 import {LAB,SIDE} from './plan.js'
 import {both,handle,screw,fasten,around,circle,louvres,wireLoom} from './metal.js'
 import {dial,terminal,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
-import {desk,print,mug,papers,book,thermos,cans,pens,locker,drawers,caseBox,pouch,lamp} from './props.js'
+import {desk,print,mug,papers,book,thermos,pens,locker,drawers,caseBox,pouch,lamp} from './props.js'
 import * as M from './materials.js'
 export function hanging(g,x,y,z,w,id,m=M.bone,angle=0,drop=.584){
   g.at(x,y,z,[0,angle,0],()=>{
@@ -46,6 +46,48 @@ function scope(g){
   })
   g.text(M.white,0,.063,.091,.14,.026,'OPTYKA  2R','black')
 }
+function samples(g) {
+  const amber=M.mat(0x632807,.127,.073,M.GLASS)
+  const mint=M.mat(0x1a4c40,.138,.101,M.GLASS)
+  const caps=[M.rust,M.sand,M.olive,M.black,M.red,M.bone]
+  for(let i=0;i<6;i++)g.at(i*.068,0,g.random(-.021,.025),[0,g.random(-.31,.43),0],()=>{
+    const h=[.102,.15,.13,.142,.16,.099][i]
+    const body=i===2||i===5?mint:amber
+    g.revolve(body,0,0,0,[[.001,0],[.026,0],[.03,.004],[.03,h*.7],[.028,h*.73],[.018,h*.8],[.018,h*.86],[.015,h*.91]],22)
+    g.cyl(M.darkBronze,0,h*.844,0,.022,.006,'y',18)
+    g.cyl(caps[i],0,h*.922,0,.021,h*.15,'y',18)
+    g.torus(M.nickel,0,h*.874,0,.021,.00095,'y',18,4)
+    g.cyl(M.parchment,0,.39*h,0,.0304,.423*h,'y',22,.0304,true)
+    g.cyl(i%2?M.rust:M.pine,0,.556*h,0,.0306,.006,'y',22,.0306,true)
+    g.text(M.white,0,.385*h,.031,.038,.014,'F–0'+(i+1),'ink')
+  })
+}
+function herbarium(g) {
+  const fern=M.mat(0x506323,.68,0,M.LEAF)
+  g.box(M.canvas,0,0,0,.227,.006,.283,.003)
+  g.box(M.parchment,0,.004,0,.217,.002,.269)
+  g.at(0,.0054,0,[-H,0,0],()=>{
+    g.text(M.white,.029,-.111,.0008,.124,.019,'HERBARIUM    •    F–03','sage')
+    for(let i=0;i<37;i++){
+      g.box(M.ash,-.092,(i-17)*.006,.0005,i%5?.005:.012,.0006,.0004)
+    }
+    g.tube(M.olive,[[-.052,-.117,.002],[-.016,-.026,.004],[.015,.035,.005],[.065,.118,.004]],.0015,14,5)
+    for(let i=0;i<23;i++){
+      const t=i/23,s=i%2?-1:1,span=.021+.055*Math.sin(.28+t*2.83)
+      const root=V(-.034+.092*t,-.065+.168*t,.0038)
+      const dir=V(s*.94,.34-.41*s+.33*t,0).normalize()
+      const side=V(dir.y,-dir.x,0)
+      g.grid(i%3?fern:M.tint(fern,1.18),4,7,(u,v)=>{
+        const w=Math.sin(v*PI)**.63*(u-.5)*.182*span
+        const p=root.clone().addScaledVector(dir,span*v).addScaledVector(side,w)
+        p.y+=.012*v*v
+        p.z+=.0023*Math.sin(v*PI)+.17*Math.abs(w)
+        return [p,V(.12*s*(u-.5),0,1).normalize()]
+      })
+    }
+    for(const [x,y] of [[-.047,-.103],[.053,.091]])g.box(M.cream,x,y,.007,.023,.005,.001)
+  })
+}
 function leftLab(g) {
   g.section('Stół optyczny',()=>g.at(-1.706,0,.579,()=>{
     desk(g,1.634,.799,.832,M.sand)
@@ -58,7 +100,7 @@ function leftLab(g) {
     thermos(g,-.597,.809,-.225,M.pine)
     mug(g,-.54,.8,.094,M.rust,-.358)
     book(g,.72,.802,-.161,.135,.229,.05,M.navy,'KLISZE',.178)
-    cans(g,-.36,.8,-.211,3)
+    g.at(-.382,.8,-.197,()=>samples(g))
     print(g,-.24,.595,.402,.163,.223,10,.084)
     g.tube(M.black,[[-.267,.832,.087],[-.34,.815,-.019],[-.226,.819,-.197],[-.065,.81,-.326],[.037,.789,-.467],[.009,.425,-.514],[-.185,.238,-.474]],.006)
     // Adjustable workstation arm.
@@ -84,8 +126,21 @@ function leftLab(g) {
       pens(g,.597,.808,.003,M.mustard)
       g.at(-.529,.936,.021,[-.06,.07,0],()=>terminal(g,.303,11,M.putty))
       papers(g,-.143,.804,.105,0,.198,6,9)
-      g.tube(M.rust,[[.103,.831,.104],[.134,.814,.171],[.194,.8,.303],[.221,.583,.349],[.285,.343,.332],[.38,.347,.355],[.419,.714,.326],[.481,.827,.189],[.461,.931,.031]],.0067,30,7)
-      lamp(g,.044,.804,-.201,-1,M.olive)
+      g.at(-.146,.824,.103,[0,-.093,0],()=>herbarium(g))
+      // Hand-held sensor, strain relief and the return cable draped over the rim.
+      g.at(.115,.818,.127,[0,-.353,0],()=>{
+        g.cyl(M.black,0,0,0,.014,.134,'x',15)
+        g.cyl(M.nickel,-.058,0,0,.0145,.019,'x',15)
+        g.cyl(M.steel,-.081,0,0,.007,.039,'x',12)
+        g.cyl(M.rust,.052,0,0,.0147,.016,'x',15)
+        for(let i=0;i<5;i++)g.cyl(M.charcoal,.072+i*.005,0,0,.012-i*.0009,.0038,'x',12)
+      })
+      g.cyl(M.rubber,.461,.931,.054,.014,.038,'z',14)
+      g.cyl(M.nickel,.461,.931,.075,.011,.014,'z',14)
+      g.tube(M.rust,[[.198,.817,.158],[.231,.811,.186],[.239,.811,.269],[.24,.806,.313],
+        [.241,.786,.339],[.252,.596,.374],[.285,.343,.366],[.38,.347,.371],[.419,.73,.363],
+        [.433,.804,.336],[.461,.831,.266],[.47,.878,.176],[.461,.931,.082]],.0067,46,7)
+      lamp(g,-.096,.804,-.171,-1,M.olive)
     })
     g.at(2.671,1.611,.183,[0,-.13,0],()=>{
       g.box(M.bone,0,0,0,.293,1.229,.223,.013)
