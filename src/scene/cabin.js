@@ -1,102 +1,14 @@
-import {PI,TAU,H,V} from './forge.js'
+import {PI,TAU,H} from './forge.js'
 import {both,handle,screw,fasten,around,circle,louvres,wireLoom} from './metal.js'
 import {terminal,screen,unit,rack,keyboard,knob,button,lampDot,toggle} from './instruments.js'
 import {desk,print,mug,papers,book,thermos,cans,pens,locker,drawers,caseBox,pouch,lamp} from './props.js'
-import {REAR,SIDE} from './plan.js'
+import {SIDE} from './plan.js'
 import {cluster,pot,ivy} from './botany.js'
-import {cushion} from './bridge.js'
-import {hanging} from './lab.js'
+import {upperDeck} from './upper-deck.js'
 import * as M from './materials.js'
-const sin=Math.sin,cos=Math.cos,exp=Math.exp
-function normalOf(fn,u,v){
-  return fn(u+.0005,v).sub(fn(u-.0005,v)).cross(fn(u,v+.0005).sub(fn(u,v-.0005))).normalize()
-}
-function throwBlanket(g) {
-  function sheet(s,t){
-    const u=s+.029*sin(7*t+2*s)*s+.018*sin(19*t-3*s)*s
-    const v=t+.025*sin(8*s)*t+.011*sin(21*s)*t
-    const drape=Math.max(0,v-.822)
-    const curl=.068*(1-exp(-drape*24))
-    const crumple=.055*sin(14*u+1.6*sin(8*v))+ .026*sin(21*u-9*v+2*sin(9*v))
-    const hem=exp(-((s-.946)**2)*1360)*.058+exp(-((s-.877)**2)*1101)*.025
-    const ridge=.024*sin(29*u+9*v+1.54*sin(v*15+u*5))+.014*cos(40*v-17*u+2*sin(27*u))+.009*sin(73*u-29*v+sin(u*31+v*12))
-    let y=.651+(.53+sin(u*2.9)*.397)*(.55*crumple+ridge)
-    y+=.029*sin(v*3.1)+hem
-    y+=.023*exp(-((u-.39)**2+(v-.41)**2)*18)
-    y=.627+Math.log(1+exp((y-.627)*70))/70
-    y-=drape*1.788-curl*.495
-    y+=.011*sin(20*u)*v
-    const z=.518-1.294*(v-drape+curl)-.082*sin(u*31)*drape-.144*drape*Math.sin(47*u+sin(u*24))
-    return V(u*1.646-1.001,y,z)
-  }
-  g.grid(M.linen,112,68,(u,v)=>[sheet(u,v),normalOf(sheet,u,v)])
-  g.grid(M.linen,88,10,(u,v)=>{
-    const p=sheet(u,1)
-    p.y-=.024*sin(v*PI)
-    p.z+=.105*v
-    return [p,V(0,-1,-1)]
-  })
-  for(const s of [0,1])g.grid(M.linen,10,68,(u,v)=>{
-    const p=sheet(s,v)
-    p.y-=.068*(1-u)
-    p.x+=(s*2-1)*.025*sin(u*PI)
-    p.z+=.122*(1-u)*Math.max(0,v-.837)*6
-    return [p,V(s*2-1,0,0)]
-  },null,s===1)
-  const border=[]
-  for(let i=0;i<88;i++)border.push(sheet(i/88,1).toArray())
-  for(let i=0;i<60;i++)border.push(sheet(1,1-i/59).toArray())
-  g.tube(M.canvas,border,.007,172,6)
-  function shawl(u,v){
-    const a=sheet(.036+u*.247,v)
-    a.x+=.018*sin(v*9)+.008*cos(v*22)
-    a.y+=.047+.01*cos(u*21+v*4)+.007*sin(v*23)
-    a.z-=.024
-    return a
-  }
-  g.grid(M.petrol,36,68,(u,v)=>[shawl(u,v),normalOf(shawl,u,v)])
-  for(const s of [.079,.115,.896,.93]){
-    g.grid(M.sand,1,65,(u,v)=>[shawl(s+u*.014,v).add(V(0,.002,-.001)),normalOf(shawl,s+u*.014,v)])
-  }
-  for(let i=0;i<28;i++){
-    const a=shawl(i/28,1)
-    g.rod(M.sand,a.toArray(),[a.x+g.random(-.01,.01),a.y-g.random(.036,.073),a.z-.008],.0025,5)
-  }
-}
-function berth(g) {
-  g.at(.136,0,4.296,()=>{
-    g.box(M.charcoal,0,.172,.022,2.074,.271,.973,.024)
-    g.box(M.bone,0,.25,0,2.134,.344,1.076,.027)
-    g.box(M.gunmetal,0,.414,0,2.178,.066,1.117,.027)
-    g.at(0,.497,0,()=>cushion(g,M.linen,2.056,.191,1.052,.078))
-    g.at(0,.235,-.531,[0,PI,0],()=>{
-      for(let j=0;j<3;j++) {
-        const x=(j-1)*.692
-        g.box(M.ash,x,0,.011,.688,.292,.034,.006)
-        g.box(M.bone,x,0,.024,.669,.274,.028,.008)
-        g.box(M.charcoal,x,.023,.042,.192,.066,.015,.006)
-        g.box(M.pewter,x,.044,.058,.176,.024,.025,.004)
-        g.text(M.white,x,-.06,.04,.109,.029,'K–'+(j+8),'red')
-        for(const i of both)screw(g,x+i*.283,0,.039,.008,M.pewter)
-      }
-    })
-    g.at(.765,.659,.084,[.057,-.083,.113],()=>cushion(g,M.linen,.493,.218,.736,.098))
-    g.at(.891,.779,-.074,[.035,.059,.472],()=>cushion(g,M.canvas,.289,.148,.591,.069))
-    g.at(.734,.796,.123,[.074,-.134,.237],()=>cushion(g,M.linen,.404,.173,.659,.076))
-    throwBlanket(g)
-    g.block(0,.136,2.315,1.627)
-    // Keep the eye out of the planting trough and the narrow gap aft of the desk.
-    for(const k of both)g.block(1.505*k,.369,.794,1.182)
-    g.box(M.walnut,1.057,.565,0,.086,.688,1.079,.024)
-    g.at(1.293,.284,-.112,[0,PI,0],()=>{
-      g.box(M.putty,0,.107,0,.433,.565,.724,.015)
-      handle(g,0,.137,.376,.21,.057,.013,M.nickel)
-      book(g,.017,.409,.072,.258,.334,.058,M.navy,'KATALOG',-.19,7)
-      book(g,.017,.469,.118,.181,.252,.038,M.sand,'KSIĘŻYC',.125,5)
-      mug(g,-.058,.41,-.196,M.teal,.437)
-      g.block(0,0,.476,.751)
-    })
-  })
+const sin=Math.sin,cos=Math.cos
+function rearGarden(g) {
+  g.block(0,5.095,2.737,.49)
   // Deep planter under the rear observation window.
   g.at(0,.735,5.098,()=>{
     g.box(M.pine,0,-.013,0,2.737,.292,.476,.026)
@@ -343,20 +255,7 @@ function storage(g){
 function ceiling(g) {
   for(const k of both) {
     g.at(.457*k,2.852,1.618,[H,0,.015],()=>pouch(g,.833,.598,.23,k===1?M.canvas:M.webbing,'',true))
-    g.at(1.464*k,2.507,3.825,[H,0,0],()=>pouch(g,.473,.926,.191,M.linen,'',true))
   }
-  g.at(0,2.765,3.591,[H,0,0],()=>{
-    g.cyl(M.bone,0,0,0,.573,.202,'z',44)
-    circle(g,M.gunmetal,0,0,.11,.375,.569,.036,.011,56)
-    circle(g,M.pewter,0,0,.144,.364,.416,.043,.005,56)
-    g.cyl(M.ash,0,0,.122,.369,.021,'z',32)
-    circle(g,M.ivory,0,0,.143,.12,.324,.031,.009,36)
-    around(g,.257,17,()=>g.box(M.charcoal,0,0,.159,.124,.021,.007,.002))
-    g.cyl(M.sand,0,0,.141,.129,.072,'z',26)
-    around(g,.491,12,()=>screw(g,0,0,.132,.013,M.nickel))
-  })
-  g.tube(M.black,[[.621,2.867,4.812],[.823,2.47,4.317],[.867,2.569,4.028],[.793,2.71,3.44],[.71,2.024,2.938],[.87,1.941,2.845],[1.182,2.254,2.717],[1.465,2.442,2.443]],.011,42,7)
-  hanging(g,1.094,1.997,4.017,.466,14,M.sage,PI+.548,.688)
   g.at(0,.003,2.955,[0,.039,0],()=>{
     g.box(M.mat(0x79422f,.9,0,M.CLOTH),0,.003,0,1.483,.008,1.113,.003)
     for(const i of both)for(let j=0;j<3;j++) {
@@ -373,7 +272,8 @@ function ceiling(g) {
   })
 }
 export function cabin(g) {
-  g.section('Koja i ogród',()=>berth(g))
+  g.section('Ogród rufowy',()=>rearGarden(g))
+  g.section('Schody i górny pokład',()=>upperDeck(g))
   g.section('Biurko',()=>workspace(g))
   g.section('Biblioteka',()=>storage(g))
   g.section('Kabina',()=>ceiling(g))

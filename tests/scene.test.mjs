@@ -10,6 +10,7 @@ import {STRIDE,WIDTH} from '../src/scene/forge.js'
 import {POSE_SIZE,updateColony,posedVertices} from '../src/scene/drift.js'
 import {Walk,slide,deckHeight} from '../src/walk.js'
 import {STORE,localPoint} from '../src/scene/plan.js'
+import {STAIRS,UPPER,stairLeft,stairRight} from '../src/scene/upper-plan.js'
 import {stockAt,bays,spacing} from '../src/stock.js'
 import {collectParts,buildHierarchy} from '../src/render/hierarchy.js'
 
@@ -102,6 +103,40 @@ test('All starting points and hatch approaches are navigable',()=>{
   assert(walk.pose.z<REAR)
   walk.clear()
   assert(!walk.keys.size)
+})
+test('Cabin stairs connect both decks and guard the stairwell',()=>{
+  const walk=new Walk(base.obstacles),decks=[]
+  walk.onDeck=upper=>decks.push(upper)
+  const move=(key,n)=>{
+    walk.clear()
+    walk.keys.add(key)
+    for(let i=0;i<n;i++)walk.update(1/60)
+  }
+  walk.reset({...VIEWS[2],x:STAIRS.x,yaw:Math.PI})
+  move('KeyW',162)
+  assert.equal(walk.upper,true)
+  assert(walk.pose.z>STAIRS.z1+.5)
+  assert(Math.abs(walk.pose.y-UPPER.y-START.y)<.025)
+  move('KeyD',52)
+  assert(walk.pose.x<stairLeft-.25,'Can leave the landing towards the side aisle')
+  move('KeyS',54)
+  assert(walk.pose.z<STAIRS.z1-.35)
+  move('KeyA',70)
+  assert(walk.pose.x<stairLeft-.21,'Upper rail blocks side entry into the stairwell')
+  move('KeyW',64)
+  move('KeyA',32)
+  assert(walk.pose.x>stairLeft&&walk.pose.x<stairRight)
+  move('KeyS',134)
+  assert.equal(walk.upper,false)
+  assert(walk.pose.z<STAIRS.z0-.2)
+  assert(Math.abs(walk.pose.y-START.y)<.025)
+  assert.deepEqual(decks,[true,false])
+
+  walk.reset({...VIEWS[2],x:STAIRS.x,z:4.59,yaw:0})
+  move('KeyW',60)
+  assert(walk.pose.z>STAIRS.z1+.19,'Solid back blocks ground-floor access')
+  assert.equal(walk.upper,false)
+  assert.equal(walk.stair,false)
 })
 test('Every registered doorway joins exactly the intended pair of rooms',()=>{
   assert(ROOMS.length>=4)

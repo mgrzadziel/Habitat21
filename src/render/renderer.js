@@ -2,6 +2,7 @@ import * as T from 'three'
 import {vertex,fragment,skyVert,skyFrag,fullscreen,glass} from './shaders.js'
 import {reduce,expand,scatter,composite,finish,denoise} from './post.js'
 import {SUN,ROOMS,CEIL,BOUNDS,BIO} from '../scene/plan.js'
+import {UPPER} from '../scene/upper-plan.js'
 import {BENCH_HEIGHT} from '../scene/materials.js'
 import {driftGLSL,updateColony,POSE_SIZE} from '../scene/drift.js'
 import {Lighting} from './lighting.js'
@@ -150,8 +151,8 @@ export class View {
     camera.lookAt(center)
     camera.updateMatrixWorld(true)
     const bounds=new T.Box3()
-    for(const {x0,x1,z0,z1} of ROOMS){
-      const box=new T.Box3(new T.Vector3(x0-.396,-.239,z0-.425),new T.Vector3(x1+.396,CEIL+.239,z1+.425))
+    for(const {key,x0,x1,z0,z1} of ROOMS){
+      const box=new T.Box3(new T.Vector3(x0-.396,-.239,z0-.425),new T.Vector3(x1+.396,(key==='cabin'?UPPER.y+UPPER.clearance:CEIL)+.239,z1+.425))
       bounds.union(box.applyMatrix4(camera.matrixWorldInverse))
     }
     camera.left=bounds.min.x

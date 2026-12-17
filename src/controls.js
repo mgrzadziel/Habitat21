@@ -36,6 +36,7 @@ export class Controls {
     this.sun.thunder=()=>this.sound.thunder()
     this.walk.sway=this.reduced?0:1
     this.walk.onStep=(...args)=>this.sound.foot(...args)
+    this.walk.onDeck=upper=>this.toast(upper?'GÓRNY POKŁAD':'03   ·   Kabina')
     this.walk.onRoom=i=>this.toast(ROOMS[i].id+'   ·   '+ROOMS[i].name)
     this.panel=false
     this.locked=false

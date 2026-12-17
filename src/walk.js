@@ -1,4 +1,5 @@
 import {PORTS,START,roomAt} from './scene/plan.js'
+import {STAIRS,UPPER,inStairLane,isUpperPose,stairBack,upperObstacles} from './scene/upper-plan.js'
 const clamp=(x,low,high)=>Math.max(low,Math.min(x,high))
 const approach=(a,b,k)=>Math.abs(a-b)<.00001?b:a+(b-a)*k
 const R=.229
@@ -34,6 +35,7 @@ export function slide(p,vx,vz,obstacles) {
 export class Walk {
   constructor(obstacles) {
     this.obstacles=obstacles
+    this.groundObstacles=[...obstacles,stairBack]
     this.pose={...START}
     this.keys=new Set()
     this.stick={x:0,y:0}
@@ -44,6 +46,9 @@ export class Walk {
   reset(p=START){
     Object.assign(this.pose,p)
     this.vx=this.vz=this.bob=this.step=this.zoom=this.lower=0
+    this.upper=isUpperPose(p)
+    this.stair=false
+    this.floor=this.upper?UPPER.y:deckHeight(p.x,p.z)
     this.room=roomAt(p.x,p.z)
     this.clear()
   }
@@ -77,13 +82,32 @@ export class Walk {
     this.vx=approach(this.vx,(right*c-forward*s)*k,ease)
     this.vz=approach(this.vz,(-forward*c-right*s)*k,ease)
     const x=p.x,z=p.z
-    slide(p,this.vx*dt,this.vz*dt,this.obstacles)
+    // Change layers only at the two ends of the flight. Ground-floor
+    // movement cannot enter the steps through the back or the handrails.
+    const wasUpper=this.upper
+    const obstacles=this.upper?upperObstacles:this.stair?this.obstacles:this.groundObstacles
+    slide(p,this.vx*dt,this.vz*dt,obstacles)
+    if(inStairLane(p.x)){
+      if(!this.upper&&!this.stair&&z<STAIRS.z0&&p.z>=STAIRS.z0)this.stair=true
+      if(this.upper&&z>=STAIRS.z1&&p.z<STAIRS.z1){
+        this.upper=false
+        this.stair=true
+      }
+    }
+    if(this.stair&&p.z>=STAIRS.z1){
+      this.upper=true
+      this.stair=false
+    }else if(this.stair&&(p.z<STAIRS.z0||!inStairLane(p.x)))this.stair=false
+    if(this.upper!==wasUpper)this.onDeck?.(this.upper)
+    const progress=(p.z-STAIRS.z0)/(STAIRS.z1-STAIRS.z0)
+    const floor=this.upper?UPPER.y:this.stair?UPPER.y*(1+Math.floor(progress*STAIRS.steps))/STAIRS.steps:deckHeight(p.x,p.z)
+    this.floor=approach(this.floor,floor,1-Math.exp(-dt*29))
     const d=Math.hypot(p.x-x,p.z-z)
     const was=this.step
     this.step+=d*5.31
     this.bob=approach(this.bob,d>.0004?this.sway:0,ease)
     if(Math.floor(this.step/Math.PI)>Math.floor(was/Math.PI))this.onStep?.(this.step,fast,down)
-    p.y=START.y+deckHeight(p.x,p.z)-this.lower*.472+this.bob*.014*Math.sin(this.step*2)
+    p.y=START.y+this.floor-this.lower*.472+this.bob*.014*Math.sin(this.step*2)
     const room=roomAt(p.x,p.z)
     if(room>=0&&this.room!==room){
       this.room=room
