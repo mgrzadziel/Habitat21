@@ -1,4 +1,5 @@
-import {START,ROOMS,VIEWS,roomAt,HALL_VIEW,BIO,inRoom} from './scene/plan.js'
+import {START,ROOMS,VIEWS,roomAt,HALL_VIEW,BIO,STORE,inRoom} from './scene/plan.js'
+import {stockAt} from './stock.js'
 import {phases} from './render/lighting.js'
 import {Walk} from './walk.js'
 import {CabinSound} from './audio.js'
@@ -297,6 +298,7 @@ export class Controls {
     if(this.seated)return 'stand'
     const p=this.p,s=-Math.sin(p.yaw),c=-Math.cos(p.yaw)
     if(inRoom(BIO,p.x,p.z))return 'observe'
+    if(inRoom(STORE,p.x,p.z))return 'stock'
     const dx=.321-p.x,dz=-9.121-p.z,d=Math.hypot(dx,dz)
     if(d<1.73&&(dx*s+dz*c)/d>(d<1.05?.65:.82)&&p.pitch<.18)return 'sit'
     if(s<-.23){
@@ -313,6 +315,7 @@ export class Controls {
   }
   interact(){
     const action=this.action()
+    if(action==='stock')this.toast(stockAt(this.p).contents,4200)
     if(action==='blind')this.toggleBlinds()
     if(action==='observe'){
       this.sun.observe(!this.sun.observation,this.reduced)
@@ -510,7 +513,7 @@ export class Controls {
       }
       const read=key==='observe'&&performance.now()-this.hintStart>6400
       $('interaction').hidden=!key||(!this.touch&&(read||key==='stand'&&this.seatTime>3))
-      if(key)$('interaction').lastElementChild.textContent={
+      if(key)$('interaction').lastElementChild.textContent=key==='stock'?'Sprawdź zapasy · '+stockAt(p).name:{
         sit:'Usiądź przy pulpicie',stand:'Wstań',
         observe:this.sun.observation?'Przywróć światło robocze':'Obserwuj bioluminescencję',
         blind:this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'

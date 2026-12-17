@@ -42,6 +42,7 @@ const cabin=room('cabin','Kabina',0,REAR/2,REAR,0,pose(.134,.808,3.119,-.083))
 portal(cabin,field,0,0,0)
 portal(field,bridge,0,LAB,0)
 export const BIO=connect(field,'right',LAB/2+SIDE,'biolab','Laboratorium',6.96,pose(-.23,1.975,-.064,-.09))
+export const STORE=connect(BIO,'front',0,'storage','Magazyn',5.8,pose(.22,2.13,.23,-.09))
 
 export const VIEWS=ROOMS.map(r=>r.view)
 export const TANK=localPoint(BIO,0,-1.59)

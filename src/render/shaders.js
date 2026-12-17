@@ -1,6 +1,6 @@
 import {pathShader} from './paths.js'
 import {driftGLSL} from '../scene/drift.js'
-import {ROOMS,BIO,TANK,BOUNDS} from '../scene/plan.js'
+import {ROOMS,BIO,STORE,TANK,BOUNDS} from '../scene/plan.js'
 
 const gl=x=>x.toFixed(5)
 const rect=({x0,z0,x1,z1})=>'vec4('+[x0,z0,x1,z1].map(gl).join(',')+')'
@@ -427,7 +427,7 @@ void main(){
       if(type==2){
         float patina=texture(uSteel,uv*.368+offset).r-.254;
         float gouge=texture(uSteel,uv*vec2(1.76,.673)-offset).r-.24;
-        float axis=inside(pos.xz,labLimits)?pos.z-(labLimits.y+labLimits.w)*.5:pos.x;
+        float axis=inside(pos.xz,labLimits)||inside(pos.xz,${rect(STORE)})?pos.z-(labLimits.y+labLimits.w)*.5:pos.x;
         float polish=1.-smoothstep(.14,.83,abs(axis)+patina*.62);
         base*=clamp(.992+patina*3.87+gouge*1.96,.565,1.68);
         base+=scratches*.129;

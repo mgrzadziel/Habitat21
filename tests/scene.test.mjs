@@ -9,6 +9,8 @@ import {START,VIEWS,ROOMS,PORTS,BIO,TANK,REAR,LAB,HALL_VIEW,roomAt} from '../src
 import {STRIDE,WIDTH} from '../src/scene/forge.js'
 import {POSE_SIZE,updateColony,posedVertices} from '../src/scene/drift.js'
 import {Walk,slide,deckHeight} from '../src/walk.js'
+import {STORE,localPoint} from '../src/scene/plan.js'
+import {stockAt,bays,spacing} from '../src/stock.js'
 import {collectParts,buildHierarchy} from '../src/render/hierarchy.js'
 
 const meta=JSON.parse(readFileSync('assets/lighting.json','utf8'))
@@ -123,6 +125,22 @@ test('Every registered doorway joins exactly the intended pair of rooms',()=>{
   }
   assert.equal(connected.size,ROOMS.length)
   for(const r of ROOMS)assert.equal(roomAt(r.view.x,r.view.z),r.index)
+})
+test('Storage aisle connects to the lab and each rack can be inspected but not entered',()=>{
+  const p=localPoint(BIO,0,-BIO.length/2+.83)
+  for(const [row,pair] of bays.entries()){
+    const z=(1-row)*spacing
+    const center=localPoint(STORE,0,z)
+    slide(p,center.x-p.x,center.z-p.z,base.obstacles)
+    assert.equal(roomAt(p.x,p.z),STORE.index)
+    assert(Math.hypot(p.x-center.x,p.z-center.z)<1e-5)
+    for(const [i,side] of [-1,1].entries()){
+      assert.equal(stockAt({...p,yaw:STORE.yaw-side*Math.PI/2}),pair[i])
+      const target=localPoint(STORE,side*1.8,z),q={...p}
+      slide(q,target.x-p.x,target.z-p.z,base.obstacles)
+      assert(Math.hypot(q.x-p.x,q.z-p.z)<1.1)
+    }
+  }
 })
 test('The specimen tank can be circled and cannot be crossed',()=>{
   const p={x:TANK.x-1.026,z:TANK.z}
