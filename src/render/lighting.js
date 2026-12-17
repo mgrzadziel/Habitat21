@@ -1,5 +1,5 @@
 import {Vector3,MathUtils} from 'three'
-import {SUN,SUN_B,SUN_C,roomAt} from '../scene/plan.js'
+import {SUN,SUN_B,SUN_C,roomAt,ROOMS,BIO} from '../scene/plan.js'
 
 const vector=dir=>new Vector3(...dir).normalize()
 const low=vector(SUN_C),warm=vector(SUN),high=vector(SUN_B)
@@ -17,6 +17,8 @@ export class Lighting {
     this.ev=0
     this.phase=this.goal=this.start=2
     this.bulbs=1
+    this.observation=false
+    this.adaptation=this.prevAdaptation=0
     this.rain=this.goalRain=.37
     this.prevRain=0
     this.stormClock=0
@@ -33,7 +35,11 @@ export class Lighting {
     this.exposure=.84
     this.auto=false
     this.autoDirection=1
-    this.update(0,{z:1,yaw:0},true)
+    this.update(0,{x:0,z:1,yaw:0},true)
+  }
+  observe(value,instant=false){
+    this.observation=!!value
+    if(instant)this.adaptation=Number(this.observation)
   }
   set(t,instant=false){
     this.auto=false
@@ -63,6 +69,9 @@ export class Lighting {
       this.prevAngle=u.uBlend.value
     }
     u.uLamp.value=this.bulbs
+    this.prevAdaptation=this.adaptation
+    u.uWork.value=this.bulbs*mix(.73,.018,ease(this.adaptation))
+    u.uBio.value=mix(1,2.18,ease(this.adaptation))
     this.view.history=0
     this.prevLights=this.bulbs
     this.prevRain=this.rain
@@ -83,7 +92,10 @@ export class Lighting {
     const changed=this.view.blinds.update(dt)
     const old=this.prevAngle
     this.rain=Math.abs(this.rain-this.goalRain)<.001?this.goalRain:mix(this.rain,this.goalRain,1-Math.exp(-dt*3.89))
-    if(this.phase!==this.prevPower||this.prevLights!==this.bulbs||this.rain!==this.prevRain)this.apply(this.phase)
+    const adapt=Number(this.observation)
+    this.adaptation+=MathUtils.clamp(adapt-this.adaptation,-dt*.962,dt*.604)
+    if(this.phase!==this.prevPower||this.prevLights!==this.bulbs||this.rain!==this.prevRain||
+        this.adaptation!==this.prevAdaptation)this.apply(this.phase)
     const storm=this.rain>.864&&this.allowLightning&&!this.view.photo?.enabled
     this.stormClock=storm?(this.stormClock+dt)%33.7:0
     const flash=this.view.uniforms.uFlash
@@ -106,16 +118,19 @@ export class Lighting {
       this.probeTimer=0
       this.dirty=false
     }else if(this.dirty&&this.probeTimer>(this.auto?.28:.173)){
-      // Stagger the 18 cube faces during long transitions. Give the room
-      // containing the eye (and its glass) half of the updates.
-      const offset=[0,1,0,2][this.probeCursor++%4]
-      this.view.capture((roomAt(pose.z)+offset)%3)
+      // Stagger probe updates and prioritize the room containing the eye.
+      const step=this.probeCursor++%(2*(ROOMS.length-1))
+      const offset=step%2?(step+1)/2:0
+      this.view.capture((Math.max(0,roomAt(pose.x,pose.z))+offset)%ROOMS.length)
       this.probeTimer=0
     }
     const i=Math.min(2,Math.floor(this.phase))
     const ev=mix(phases[i].exposure,phases[i+1].exposure,this.phase-i)
     const cabin=MathUtils.smoothstep(pose.z,0,2.95)*(.706-.294*Math.cos(pose.yaw))
-    const target=ev*(1+.499*cabin)*(1+.186*MathUtils.smoothstep(this.rain,.43,1.))
+    const field=ev*(1+.499*cabin)*(1+.186*MathUtils.smoothstep(this.rain,.43,1.))
+    const lab=MathUtils.smoothstep(Math.min(pose.x-BIO.x0,BIO.x1-pose.x),-.223,1.37)
+      *MathUtils.smoothstep(Math.min(pose.z-BIO.z0,BIO.z1-pose.z),-.15,.32)
+    const target=mix(field,1.17-.073*this.adaptation,lab)
     this.exposure=mix(this.exposure,target,1-Math.exp(-dt*3.1))
     this.view.uniforms.uExposure.value=this.exposure*2**this.ev
   }

@@ -208,7 +208,9 @@ function phone(g) {
   spiral.push([-.05,-.771,.229],[.049,-.744,.207],[.074,-.672,.155],[.074,-.273,.106],[.063,-.193,.094])
   g.tube(M.black,spiral,.0058,208,5)
 }
-function rightLab(g){
+// This complete bank of equipment was moved from the field room when its
+// right wall became the lab entrance. Local front faces the aisle (+Z).
+export function instrumentation(g){
   g.section('Blok łączności',()=>g.at(-2.352,.176,.555,()=>{
     rack(g,.829,[
       [.159,'vent','KANAŁ  A',M.slate],
@@ -246,7 +248,9 @@ function rightLab(g){
     g.at(.418,1.63,.153,[0,-.23,-.063],()=>print(g,0,0,0,.194,.23,10,-.026))
     g.tube(M.black,[[.013,.655,.038],[.067,.602,.119],[.131,.222,.196],[.27,.158,.15],[.345,.286,.179],[.359,.489,.141]],.0079)
   }))
-  g.section('Przyrządy wiszące',()=>{
+}
+function rightLab(g){
+  g.section('Przyrządy wiszące',()=>g.at(1.13,0,0,()=>{
     g.at(.39,1.353,.197,()=>{
       g.box(M.bone,0,0,0,1.371,2.202,.297,.013)
       for(let j=0;j<4;j++)g.box(M.steel,.315*j-.457,0,.156,.014,2.164,.016)
@@ -274,16 +278,14 @@ function rightLab(g){
       g.box(M.ledAmber,-.443,.824,.391,.089,.009,.006)
     })
     g.block(.39,.29,1.386,.565)
-  })
-  g.section('Zapas',()=>g.at(2.006,0,0,()=>{
-    g.box(M.sand,0,1.215,.261,1.901,2.247,.422,.024)
-    for(const i of both)for(const j of both)g.at(i*.45,1.268+j*.505,.503,()=>locker(g,.89,.999,(i+j===2?M.sage:M.ivory),String((i+3)*2+j+9)))
-    g.at(-.297,1.92,.574,[-.077,.018,-.153],()=>pouch(g,.503,.601,.203,M.orangeBag,'O₂   03'))
-    g.at(.511,1.417,.579,()=>unit(g,0,0,0,.458,.561,'dial','POWIETRZE',M.charcoal,1))
-    g.at(.516,1.929,.614,()=>unit(g,0,0,0,.451,.297,'graph','P – 03',M.ash,4))
-    print(g,.092,1.278,.577,.181,.234,13,.041)
-    g.at(.191,.784,.57,()=>pouch(g,.422,.268,.122,M.canvas,'FILTR'))
-    g.at(-.561,.273,.891,()=>{
+  }))
+  g.section('Zapas',()=>g.at(2.572,0,0,()=>{
+    g.box(M.sand,0,1.215,.261,.784,2.247,.422,.024)
+    for(const j of both)g.at(0,1.268+j*.505,.503,()=>locker(g,.748,.999,j===1?M.sage:M.ivory,String(13+j)))
+    g.at(.013,1.896,.574,[-.077,.018,-.153],()=>pouch(g,.48,.565,.203,M.orangeBag,'O₂   03'))
+    g.at(.043,1.34,.579,()=>unit(g,0,0,0,.458,.46,'dial','POWIETRZE',M.charcoal,1))
+    g.at(.017,.81,.57,()=>pouch(g,.422,.268,.122,M.canvas,'FILTR'))
+    g.at(-.009,.273,.891,()=>{
       g.box(M.bone,0,0,0,.711,.523,.605,.018)
       g.box(M.ash,0,.261,0,.726,.047,.615,.011)
       louvres(g,M.oat,-.114,-.047,.31,.311,.316,22)
@@ -291,9 +293,9 @@ function rightLab(g){
       book(g,.009,.294,.024,.314,.273,.054,M.navy,'DZIENNIK',.19)
       thermos(g,.233,.293,-.136,M.steel)
     })
-    g.block(-.561,.882,.732,.645)
-    g.block(0,.338,1.927,.683)
-    g.box(M.charcoal,0,.125,.286,1.804,.241,.456,.012)
+    g.block(-.009,.882,.732,.645)
+    g.block(0,.338,.798,.683)
+    g.box(M.charcoal,0,.125,.286,.786,.241,.456,.012)
   }))
 }
 function overhead(g){
@@ -315,7 +317,7 @@ function overhead(g){
       }
       g.cyl(M.mustard,0,2.551,z,.028,1.054,'x',14)
     }
-    wireLoom(g,[[1.624,1.779,-4.303],[1.407,2.256,-4.446],[1.243,2.521,-4.403],[.934,2.614,-4.186],[.846,2.63,-3.495],[.796,2.402,-2.93],[.862,2.358,-2.452],[1.118,2.64,-2.194],[1.451,2.257,-1.706]],5,.012,[M.black,M.black,M.rust,M.steel,M.sand])
+    wireLoom(g,[[1.88,1.815,-5.921],[1.613,2.222,-5.817],[1.243,2.544,-5.214],[.934,2.614,-4.186],[.846,2.63,-3.495],[.796,2.402,-2.93],[.862,2.358,-2.452],[1.118,2.64,-2.194],[1.451,2.257,-1.706]],5,.012,[M.black,M.black,M.rust,M.steel,M.sand])
     wireLoom(g,[[-1.794,1.413,-4.191],[-1.711,2.077,-4.214],[-1.504,2.484,-4.328],[-1.121,2.559,-4.434],[-.821,2.672,-4.774],[-.771,2.615,-5.482],[-1.051,2.421,-6.11],[-1.448,1.799,-6.272]],4,.014)
     for(let i=0;i<4;i++){
       const z=-.737-i*.521
@@ -328,8 +330,9 @@ function overhead(g){
 function lockerPart(g,j){
   g.at(-.322+j*.634,-.686,.174,()=>locker(g,.626,.826,M.putty,'2'+j))
 }
-export function laboratory(g) {
+export function fieldRoom(g) {
   g.at(-SIDE,0,LAB*.5,[0,H,0],()=>leftLab(g))
+  g.rnd=240046493
   g.at(SIDE,0,LAB*.5,[0,-H,0],()=>rightLab(g))
   overhead(g)
 }

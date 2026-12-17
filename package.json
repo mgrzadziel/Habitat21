@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "dev": "node tools/serve.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/offline.mjs && node tests/controls.mjs && node tests/photo-ui.mjs && node tests/sound.mjs",
+    "bench": "node tests/bench.mjs"
   },
   "dependencies": {
     "three": "0.184.0"

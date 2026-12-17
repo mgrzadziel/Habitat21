@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {vertex,fragment} from './shaders.js'
+import {vertex,fragment,fullscreen} from './shaders.js'
 import {collectGeometry} from './hierarchy.js'
 
 function radical(i,base) {
@@ -23,7 +23,32 @@ export class Photo {
     this.distance=0
     this.focus=4
     this.meshes=view.chunks.filter(m=>m.material===view.opaque)
-    this.caster=new T.Raycaster()
+    // Measure the same visible surface as the primary ray. Median depth
+    // rejects hairline wires without focusing on the glass in front of a
+    // fern or on transparent pixels of a leaf's carrier triangles.
+    this.meter=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+    this.meterData=new Uint8Array(4)
+    this.meterPass=new T.ShaderMaterial({
+      uniforms:{depthMap:{value:null},uClip:view.uniforms.uClip},
+      vertexShader:fullscreen,depthTest:false,depthWrite:false,
+      fragmentShader:`
+        uniform sampler2D depthMap;
+        uniform vec2 uClip;
+        void main(){
+          float a[9];int k=0;
+          vec2 offset=2./vec2(textureSize(depthMap,0));
+          for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+            a[k++]=texture(depthMap,.5+offset*vec2(x,y)).x;
+          }
+          for(int j=0;j<5;j++)for(int i=1;i<9;i++){
+            float left=a[i-1];
+            a[i-1]=min(left,a[i]);a[i]=max(left,a[i]);
+          }
+          float z=uClip.x*uClip.y/(uClip.y-a[4]*(uClip.y-uClip.x));
+          float mm=floor(clamp(z,.18,24.)*1000.+.5);
+          gl_FragColor=vec4(floor(mm/256.)/255.,mod(mm,256.)/255.,0.,1.);
+        }`
+    })
     this.offset=new T.Vector3()
     this.buffer=new T.WebGLRenderTarget(1,1,{
       type:T.HalfFloatType,depthBuffer:true,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)
@@ -31,6 +56,7 @@ export class Photo {
     this.display=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
     this.buffer.scissorTest=true
     this.depth=view.depth.clone()
+    this.depth.uniforms.uPose=view.uniforms.uPose
     this.depth.side=T.FrontSide
   }
   reset(){
@@ -40,25 +66,32 @@ export class Photo {
   async set(enabled){
     this.enabled=enabled
     this.reset()
+    const view=this.view,forest=view.forest
     if(!enabled){
+      forest.frozen=null
       this.buffer.dispose()
       this.display.dispose()
       return
     }
-    const view=this.view
     if(view.lighting.auto)view.lighting.set(view.lighting.phase,true)
+    if(!this.foliage)this.foliage={time:view.uniforms.uTime.value,span:forest.material.uniforms.uWindRange.value}
+    forest.frozen=this.foliage
+    forest.update(view.renderer,true)
     if(this.ready||this.busy)return
     this.busy=true
     this.error=''
     try{
-      const payload=await collectGeometry(this.meshes)
+      const payload=await collectGeometry(this.meshes,forest,view.uniforms.uPose.value)
       if(payload.depth>=32||payload.height>view.renderer.capabilities.maxTextureSize)
         throw new Error('Zbyt duża scena dla tej karty graficznej')
       const tree=new T.DataTexture(payload.data,2048,payload.height,T.RGBAFormat,T.FloatType)
       tree.needsUpdate=true
+      this.triangles=payload.triangles
       this.material=new T.ShaderMaterial({
         uniforms:{
           ...view.uniforms,
+          uFronds:forest.material.uniforms.uFronds,
+          uBark:forest.material.uniforms.uBark,
           uTree:{value:tree},
           uAttributes:{value:payload.vertices},
           uSample:{value:0}
@@ -81,6 +114,9 @@ export class Photo {
       this.ready=true
     }catch(error){
       this.enabled=false
+      forest.frozen=null
+      this.material?.uniforms.uTree.value.dispose()
+      this.material?.dispose()
       this.error='Tryb foto jest niedostępny na tym urządzeniu.'
       console.warn('Photo mode:',error.message)
     }finally{
@@ -100,19 +136,22 @@ export class Photo {
     if(!this.samples)return 'Zatrzymaj kamerę'
     return this.done?'Kadr gotowy':this.samples+' / '+this.target+' próbek'
   }
-  aim(camera){
+  aim(){
     if(this.distance>0)return this.distance
-    this.caster.setFromCamera(new T.Vector2(),camera)
-    const result=this.caster.intersectObjects(this.meshes,false)
-    return Math.max(.18,Math.min(24,result[0]?.distance??24))
+    const view=this.view
+    this.meterPass.uniforms.depthMap.value=view.hdr.depthTexture
+    view.pass(this.meterPass,this.meter)
+    view.renderer.readRenderTargetPixels(this.meter,0,0,1,1,this.meterData)
+    return (this.meterData[0]*256+this.meterData[1])*.001||4
   }
   lens(time){
     const c=this.view.camera
     const {width:w,height:h}=this.view.hdr
     if(!this.samples&&!this.tile){
       c.clearViewOffset()
-      this.focus=this.aim(c)
+      this.focus=this.aim()
       this.timestamp=time
+      this.view.fauna.update()
     }
     const index=this.samples+1
     this.material.uniforms.uSample.value=this.samples

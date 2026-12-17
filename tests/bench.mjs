@@ -18,8 +18,10 @@ try{
     }
     const stationary=await run(false)
     window.demo.controls.goto(3)
+    const lab=await run(false)
+    window.demo.controls.goto(-2)
     const walk=await run(true)
-    return {stationary,walk,resources:view.renderer.info.memory}
+    return {stationary,lab,walk,resources:view.renderer.info.memory}
   })
   console.log(result)
   if(errors.length)process.exitCode=1

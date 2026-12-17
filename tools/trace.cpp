@@ -52,15 +52,17 @@ extern "C" {
     void rtcOccluded1(void*,Ray*,const void*);
 }
 struct Sample {Vec p,n;};
-struct Material {Vec alb,light;};
-struct Light {Vec p,color;float radius;};
+struct Material {Vec alb,light;float group;};
+struct Light {Vec p,color;float radius,group;Vec axis;float inner,outer;};
+static_assert(sizeof(Material)==28 && sizeof(Light)==52);
 struct Tri {unsigned a,b,c;};
 struct Result {
-    Vec sky,sunA,sunB,sunC,art;
+    Vec sky,sunA,sunB,sunC,art,bio,lab;
     float openness;
-    Result operator*(float f)const{return {sky*f,sunA*f,sunB*f,sunC*f,art*f,openness*f};}
+    Vec& emit(float group){return group==1?bio:group==2?lab:art;}
+    Result operator*(float f)const{return {sky*f,sunA*f,sunB*f,sunC*f,art*f,bio*f,lab*f,openness*f};}
     Result& operator+=(const Result& b){
-        sky+=b.sky;sunA+=b.sunA;sunB+=b.sunB;sunC+=b.sunC;art+=b.art;openness+=b.openness;
+        sky+=b.sky;sunA+=b.sunA;sunB+=b.sunB;sunC+=b.sunC;art+=b.art;bio+=b.bio;lab+=b.lab;openness+=b.openness;
         return *this;
     }
 };
@@ -162,14 +164,18 @@ struct Basis {
 };
 // Practical luminaires are sampled as finite sources. Their emitting geometry
 // remains visible for indirect bounces and for highlights in the renderer.
-Vec directLights(Vec start, Vec n, Sampler& rng) {
-    Vec sum{};
+void directLights(Vec start, Vec n, Sampler& rng, Result& out) {
     for(auto& lamp:lights) {
         Vec delta=lamp.p-start;
         float d2=delta.norm();
         if(d2>25 || n.dot(delta)<-lamp.radius)continue;
         float r=lamp.radius,dist=sqrtf(d2);
-        float level=lamp.color.maxc()/(d2+r*r);
+        float beam=1.f;
+        if(lamp.outer>0.f){
+            float t=clamp((-lamp.axis.dot(delta)/max(dist,.0001f)-lamp.outer)/(lamp.inner-lamp.outer),0.f,1.f);
+            beam=t*t*(3.f-2.f*t);
+        }
+        float level=beam*lamp.color.maxc()/(d2+r*r);
         if(level<.0005f)continue;
         int nSamples=clamp(int(1+sqrtf(level)*rays*.19f),1,min(rays,48));
         Basis f(delta.unit());
@@ -180,9 +186,8 @@ Vec directLights(Vec start, Vec n, Sampler& rng) {
             float nl=n.dot(dir);
             if(nl>0 && unoccluded(start,dir,dist-.0007f))energy+=nl;
         }
-        sum+=lamp.color*(energy/(nSamples*(d2+r*r)))*max(0.f,min(1.f,(25.f-d2)*.1f));
+        out.emit(lamp.group)+=lamp.color*(beam*energy/(nSamples*(d2+r*r)))*max(0.f,min(1.f,(25.f-d2)*.1f));
     }
-    return sum;
 }
 Result trace(unsigned index) {
     Sample s=samples[index];
@@ -224,7 +229,9 @@ Result trace(unsigned index) {
             if(n.dot(d)>0)n=n*-1.f;
             p+=d*query.ray.farT+n*.00036f;
             const auto& mat=materials[query.hit.primID];
-            if(j!=0 || mat.light.maxc()<=2.f)out.art+=weight*mat.light;
+            // Samples and filaments illuminate even the first hit. Unlike
+            // fittings, their actual curved shapes are the area emitters.
+            if(j!=0 || mat.group==1 || mat.light.maxc()<=2.f)out.emit(mat.group)+=weight*mat.light;
             weight=weight*mat.alb;
             float m=weight.maxc();
             if(m<.002f)break;
@@ -242,7 +249,7 @@ Result trace(unsigned index) {
         }
     }
     out=out*(1.f/rays);
-    out.art+=directLights(pos,s.n,rng);
+    directLights(pos,s.n,rng,out);
     return out;
 }
 auto beginT=chrono::steady_clock::now();
@@ -318,6 +325,8 @@ void filter(float radius) {
         float ao=clamp((src.openness+.09f)/(f.openness+.09f),.5f,1.3f);
         f=f*(.48f+.52f*ao);
         f.art=f.art*.68f+src.art*.32f;
+        f.lab=f.lab*.68f+src.lab*.32f;
+        f.bio=f.bio*.82f+src.bio*.18f;
         f.openness=src.openness*.64f+f.openness*.36f;
         filtered[i]=f;
     });
@@ -372,7 +381,7 @@ int main(int argc,char** argv){
     auto encode=[](float v,float scale=1.f)->unsigned char{
         return lroundf(255.f*sqrtf(clamp(v*scale,0.f,1.f)));
     };
-    vector<unsigned char> packed(irradiance.size()*16);
+    vector<unsigned char> packed(irradiance.size()*24);
     for(size_t i=0;i<irradiance.size();i++){
         auto& a=irradiance[i];
         auto write=[&](int layer,Vec value,float scale,float extra){
@@ -384,6 +393,8 @@ int main(int argc,char** argv){
         write(1,a.sunB,1.65f,a.sky.z*.8f);
         write(2,a.art,1.f/4.f,a.openness);
         write(3,a.sunC,1.65f,a.sky.y);
+        write(4,a.bio,1.f/4.f,0.f);
+        write(5,a.lab,1.f/4.f,0.f);
     }
     fwrite(packed.data(),1,packed.size(),f);fclose(f);
     printf("Finished in %.1fs\n",elapsed());

@@ -1,9 +1,13 @@
-import {FRONT,REAR,LAB,SIDE,START,roomAt} from './scene/plan.js'
+import {PORTS,START,roomAt} from './scene/plan.js'
 const clamp=(x,low,high)=>Math.max(low,Math.min(x,high))
 const approach=(a,b,k)=>Math.abs(a-b)<.00001?b:a+(b-a)*k
 const R=.229
-export function deckHeight(z){
-  const d=Math.min(Math.abs(z),Math.abs(z-LAB))
+export function deckHeight(x,z){
+  let d=Infinity
+  for(const port of PORTS){
+    const dx=Math.abs(x-port.x),dz=Math.abs(z-port.z)
+    if((port.sideways?dz:dx)<.75)d=Math.min(d,port.sideways?dx:dz)
+  }
   const t=clamp((.55-d)/.372,0,1)
   return .222*t*t*(3-2*t)
 }
@@ -14,15 +18,14 @@ export function slide(p,vx,vz,obstacles) {
   for(let i=0;i<count;i++){
     p.x+=vx/count;p.z+=vz/count
     for(let pass=0;pass<4;pass++){
-      p.x=clamp(p.x,-SIDE+R+.133,SIDE-R-.133)
-      p.z=clamp(p.z,FRONT+R+.115,REAR-R-.207)
-      for(const [x0,z0,x1,z1] of obstacles){
-        if(p.x<x0-R||p.z<z0-R||p.x>x1+R||p.z>z1+R)continue
+      for(const [x0,z0,x1,z1,pad=0] of obstacles){
+        const radius=R+pad
+        if(p.x<x0-radius||p.z<z0-radius||p.x>x1+radius||p.z>z1+radius)continue
         const x=p.x-clamp(p.x,x0,x1),z=p.z-clamp(p.z,z0,z1)
         const d=Math.hypot(x,z)
-        if(d>0&&d<R){
-          p.x+=x*(R/d-1)
-          p.z+=z*(R/d-1)
+        if(d>0&&d<radius){
+          p.x+=x*(radius/d-1)
+          p.z+=z*(radius/d-1)
         }
       }
     }
@@ -41,7 +44,7 @@ export class Walk {
   reset(p=START){
     Object.assign(this.pose,p)
     this.vx=this.vz=this.bob=this.step=this.zoom=this.lower=0
-    this.room=roomAt(p.z)
+    this.room=roomAt(p.x,p.z)
     this.clear()
   }
   clear(){
@@ -80,9 +83,10 @@ export class Walk {
     this.step+=d*5.31
     this.bob=approach(this.bob,d>.0004?this.sway:0,ease)
     if(Math.floor(this.step/Math.PI)>Math.floor(was/Math.PI))this.onStep?.(this.step,fast,down)
-    p.y=START.y+deckHeight(p.z)-this.lower*.472+this.bob*.014*Math.sin(this.step*2)
-    if(this.room!==roomAt(p.z)){
-      this.room=roomAt(p.z)
+    p.y=START.y+deckHeight(p.x,p.z)-this.lower*.472+this.bob*.014*Math.sin(this.step*2)
+    const room=roomAt(p.x,p.z)
+    if(room>=0&&this.room!==room){
+      this.room=room
       this.onRoom?.(this.room)
     }
     return this.zoom

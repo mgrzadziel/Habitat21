@@ -1,22 +1,26 @@
+import {posedVertices} from '../scene/drift.js'
 // The same indexed triangles used by Three are packed for secondary rays.
 // Self-contained so it can also run in a Blob worker from a file: page.
 export function buildHierarchy(parts, stride=20) {
   let nv=0, nt=0
   for(const p of parts){
-    nv+=p.vertices.length/stride
+    nv+=p.foliage?p.vertices.length/3:p.vertices.length/stride
     nt+=p.indices.length/3
   }
   const pos=new Float32Array(4*nv), tex=new Float32Array(4*nv)
-  const tris=new Uint32Array(4*nt), order=new Uint32Array(nt)
+  const tris=new Int32Array(4*nt), order=new Uint32Array(nt)
   const bounds=new Float32Array(nt*6),mat=[]
   let v0=0,t0=0
-  for(const {vertices:v,indices:idx} of parts){
+  for(const {vertices:v,indices:idx,foliage} of parts){
     let last=-1
-    const id=new Uint32Array(v.length/stride)
-    for(let i=0,k=0;i<v.length;i+=stride,k++){
+    const step=foliage?3:stride
+    const id=new Int32Array(v.length/step)
+    const ns=foliage?foliage.normal:v
+    for(let i=0,k=0;i<v.length;i+=step,k++){
       const index=(v0+k)*4
       // An octahedral unit normal fits in an exactly representable 24-bit integer.
-      const x=v[i+3],y=v[i+4],z=v[i+5]
+      const m=foliage?i:i+3
+      const x=ns[m],y=ns[m+1],z=ns[m+2]
       const inv=1/Math.max(1e-12,Math.abs(x)+Math.abs(y)+Math.abs(z))
       const qx=z>=0?x*inv:(1-Math.abs(y)*inv)*(x<0?-1:1)
       const qy=z>=0?y*inv:(1-Math.abs(x)*inv)*(y<0?-1:1)
@@ -24,6 +28,22 @@ export function buildHierarchy(parts, stride=20) {
       pos[index+1]=v[i+1]
       pos[index+2]=v[i+2]
       pos[index+3]=Math.round((qx+1)*2047.5)+Math.round((qy+1)*2047.5)*4096
+      if(foliage){
+        // Freeze the same deformation used for the primary raster image.
+        // A negative material address identifies an alpha-tested plant hit.
+        const {time,span,uv,growth}=foliage
+        const t=time*.84,seed=growth[k*4+1]
+        const wave=Math.sin(v[i+2]*.91+v[i]*.537+t*1.737)+.534*Math.sin(t*3.771+v[i+1]*1.118+v[i+2])
+        const gust=.55+.47*Math.sin(.74*t+v[i+2]*.319+v[i]*.193)
+        const wind=growth[k*4+3]*span,flow=(.39+wave*gust)*wind
+        pos[index]+=.62*flow
+        pos[index+1]+=-.159*flow+.163*Math.sin(t*4.99+seed*22)*wind
+        pos[index+2]+=.385*flow
+        id[k]=-32-growth[k*4]
+        tex[index]=uv[2*k];tex[index+1]=uv[2*k+1]
+        tex[index+2]=growth[k*4+2];tex[index+3]=seed
+        continue
+      }
       tex[index]=v[i+16]
       tex[index+1]=v[i+17]
       tex[index+2]=v[i+14]
@@ -44,7 +64,7 @@ export function buildHierarchy(parts, stride=20) {
         bounds[t0*6+3+j]=Math.max(x,y,z)
       }
     }
-    v0+=v.length/stride
+    v0+=v.length/step
   }
   const bins=12
   const binsLo=new Float32Array(9*bins),binsHi=new Float32Array(9*bins)
@@ -157,7 +177,7 @@ export function buildHierarchy(parts, stride=20) {
     data[p]=tris[j]+vertex
     data[p+1]=tris[j+1]+vertex
     data[p+2]=tris[j+2]+vertex
-    data[p+3]=tris[j+3]+materials
+    data[p+3]=tris[j+3]<0?tris[j+3]:tris[j+3]+materials
   }
   data.set(pos,vertex*4)
   data.set(tex,(vertex+nv)*4)
@@ -165,11 +185,21 @@ export function buildHierarchy(parts, stride=20) {
   return {data,height,vertices:nv,triangles:nt,nodes:used/8,depth}
 }
 
-export async function collectGeometry(meshes){
-  const parts=meshes.map(mesh=>({
-    vertices:mesh.geometry.getAttribute('position').data.array,
-    indices:mesh.geometry.index.array
-  }))
+export function collectParts(meshes,forest,pose){
+  const parts=meshes.map(({geometry})=>{
+    const raw=geometry.getAttribute('position').data.array
+    const vertices=geometry.userData.colony&&pose?posedVertices(raw,pose):raw
+    return {vertices,indices:geometry.index.array}
+  })
+  if(forest)for(const {geometry} of forest.root.children){
+    const {position,normal,uv,growth}=geometry.attributes
+    parts.push({vertices:position.array,indices:geometry.index.array,
+      foliage:{...forest.frozen,normal:normal.array,uv:uv.array,growth:growth.array}})
+  }
+  return parts
+}
+export async function collectGeometry(meshes,forest,pose){
+  const parts=collectParts(meshes,forest,pose)
   const code='const build='+buildHierarchy.toString()+';onmessage=({data})=>{const out=build(data);postMessage(out,[out.data.buffer])}'
   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
   let worker

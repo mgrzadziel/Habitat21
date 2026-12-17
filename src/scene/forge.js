@@ -1,4 +1,5 @@
 import { Vector3, Matrix4, Euler, Quaternion, Box3, BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, TubeGeometry, CatmullRomCurve3, TorusGeometry, SphereGeometry, LatheGeometry, Vector2 } from 'three'
+import {LIQUID} from './materials.js'
 export const PI=Math.PI, H=PI/2, TAU=2*PI
 export const V=(...p)=>new Vector3(...p)
 export const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i))
@@ -129,8 +130,10 @@ export class Forge {
     this.parts=[]
     this.current=null
     this.lights=[]
+    this.bubbles=[]
     this.obstacles=[]
     this.signs=new Map()
+    this.signRows=new Uint16Array(32)
     this.actions=[]
     this.rnd=412
     this.seed=0
@@ -150,6 +153,23 @@ export class Forge {
     if(next.count>0){next.finish();this.parts.push(next)}
     this.current=old
   }
+  // All refracting surfaces of a module share a draw call. They do not
+  // occlude the light bake or generate duplicate BVH triangles.
+  optical(fn) {
+    const old=this.current
+    this.current=this.optics??=new Batch('Szkło laboratoryjne',{glass:true,vessel:true})
+    fn()
+    this.current=old
+  }
+  finishOptics() {
+    if(!this.optics)return
+    this.optics.finish()
+    this.parts.push(this.optics)
+    this.optics=null
+  }
+  bubbleColumn(y0,y1,radius,count,color) {
+    this.bubbles.push({bottom:this.pos(0,y0,0),top:this.pos(0,y1,0),radius,count,color:color.slice(0,3)})
+  }
   at(x,y,z,rotation,fn) {
     const prev=this.stack
     if(!fn){fn=rotation;rotation=[0,0,0]}
@@ -159,23 +179,34 @@ export class Forge {
   }
   pos(x=0,y=0,z=0){return V(x,y,z).applyMatrix4(this.stack)}
   dir(x,y,z){return V(x,y,z).transformDirection(this.stack)}
-  light(x,y,z,color,energy,radius=.05) {
-    this.lights.push([...this.pos(x,y,z).toArray(), ...color.map(v=>v*energy),radius])
+  light(x,y,z,color,energy,radius=.05,group=0,beam=null) {
+    // Optional cone angles in radians. A focused lamp shines along local +Z.
+    const cone=beam?[...this.dir(0,0,1).toArray(),Math.cos(beam[0]),Math.cos(beam[1])]:[0,0,0,-1,-1]
+    this.lights.push([...this.pos(x,y,z).toArray(), ...color.map(v=>v*energy),radius,group,...cone])
   }
   block(x,z,w,d) {
     const rect=new Box3()
     for(const i of [-1,1]) for(const j of [-1,1])rect.expandByPoint(this.pos(x+w*.5*i,0,z+d*.5*j))
     this.obstacles.push([rect.min.x,rect.min.z,rect.max.x,rect.max.z])
   }
+  post(x,z,radius) {
+    const p=this.pos(x,0,z)
+    this.obstacles.push([p.x,p.z,p.x,p.z,radius])
+  }
   sign(text,style='ink',aspect=4){
     aspect=Math.round(aspect*10)*.1
     const key=[text,style,aspect].join('|')
     if(!this.signs.has(key)){
-      const i=this.signs.size
-      // 8 x 40 strips in a 4096 atlas, below the instruments and prints
-      const x=(i%8)*512,y=2048+Math.floor(i/8)*64
-      if(y>=4096)throw Error('Label atlas full')
-      this.signs.set(key,{text,style,aspect,x,y,region:[(x+2)/4096,(y+62)/4096,508/4096,-60/4096]})
+      // First-fit 64 px strips. Reserve detail for long instrument labels
+      // without charging every two-digit latch an entire column. Quantize
+      // the widths identically in the offline exporter and browser.
+      const ideal=Math.max(14*aspect,Math.min(56*aspect,21*text.length+54))
+      const width=Math.max(112,Math.min(512,Math.ceil(ideal/16)*16))
+      const row=this.signRows.findIndex(end=>end+width<=4096)
+      if(row<0)throw Error('Label atlas full')
+      const x=this.signRows[row],y=2048+row*64
+      this.signRows[row]+=width
+      this.signs.set(key,{text,style,aspect,x,y,width,region:[(x+2)/4096,(y+62)/4096,(width-4)/4096,-60/4096]})
     }
     return this.signs.get(key).region
   }
@@ -242,11 +273,14 @@ export class Forge {
     const {position,normal,uv}=geo.attributes,idx=geo.index?.array
     const b=this.current,base=b.n,seed=(++this.count*.381966)%1
     const p=V(),n=V(),s=V(...scale)
+    if(m[5]===LIQUID)geo.computeBoundingBox()
+    const fill=m[5]===LIQUID?geo.boundingBox:null
     for(let i=0;i<position.count;i++) {
       p.fromBufferAttribute(position,i).multiply(s)
       p.x+=x;p.y+=y;p.z+=z;p.applyMatrix4(this.stack)
       n.fromBufferAttribute(normal,i).divide(s).transformDirection(this.stack)
-      b.vertex(p,n,m,seed,art,uv?.getX(i)??0,uv?.getY(i)??0,this.atlas.point(p,n),false,0,0)
+      const height=fill?(position.getY(i)-fill.min.y)/Math.max(.0001,fill.max.y-fill.min.y):0
+      b.vertex(p,n,m,seed,art,uv?.getX(i)??0,uv?.getY(i)??0,b.flags.vessel?0:this.atlas.point(p,n),false,fill?uv.getX(i):0,height)
     }
     if(idx) for(let j=0;j<idx.length;j+=3)b.tri(base+idx[j],base+idx[j+1],base+idx[j+2])
     else for(let j=0;j<position.count;j+=3)b.tri(base+j,base+j+1,base+j+2)
@@ -258,7 +292,7 @@ export class Forge {
       const [p,n]=get(i/cols,j/rows,i,j)
       p.applyMatrix4(this.stack)
       n.transformDirection(this.stack)
-      const a=b.vertex(p,n,m,seed,art,i/cols,j/rows,this.atlas.point(p,n),false,i/cols,j/rows)
+      const a=b.vertex(p,n,m,seed,art,i/cols,j/rows,b.flags.vessel?0:this.atlas.point(p,n),false,i/cols,j/rows)
       if(i*j!==0){
         if(reverse)b.quad(a,a-cols-1,a-cols-2,a-1)
         else b.quad(a,a-1,a-cols-2,a-cols-1)
@@ -272,7 +306,7 @@ export class Forge {
     const C=A.clone().cross(B)
     const radials=range(sides,i=>B.clone().multiplyScalar(Math.cos(i*TAU/sides)).addScaledVector(C,Math.sin(i*TAU/sides)))
     const origin=this.pos(x,y,z), len=Math.max(1,Math.ceil(h/.128-1e-6))
-    const emit=(p,n)=>b.vertex(p,n,m,seed,null,0,0,this.atlas.point(p,n),false,0,0)
+    const emit=(p,n)=>b.vertex(p,n,m,seed,null,0,0,b.flags.vessel?0:this.atlas.point(p,n),false,0,0)
     for(let i=0;i<=len;i++) {
       const base=b.n,t=i/len,center=origin.clone().addScaledVector(A,h*(t-.5))
       for(let j=0;j<sides;j++){

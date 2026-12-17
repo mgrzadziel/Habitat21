@@ -1,3 +1,4 @@
+import {diagram} from './plan.js'
 // Fixed coordinates let Node and browsers construct exactly the same geometry.
 // Artwork uses top-left raster coordinates. Local +Y is up on station panels.
 const tile=(x,y,w,h,margin=3)=>[(x+margin)/4096,(y+h-margin)/4096,(w-2*margin)/4096,-(h-2*margin)/4096]
@@ -11,7 +12,7 @@ export function graphics(g,paper) {
   c.fillStyle='#efe9dc'
   c.fillRect(0,0,4096,4096)
   c.drawImage(paper,0,0,2048,2048)
-  for(const {text,style,aspect,x,y} of g.signs.values()){
+  for(const {text,style,aspect,x,y,width} of g.signs.values()){
     const [bg,ink]=({
       red:['#ad3523','#ffead3'],black:['#232521','#f5eede'],ink:['#f5f0e2','#252827'],
       warning:['#f1ba52','#252726'],reverse:['#f7f0dd','#b83a24'],sage:['#275e59','#fbf3dc'],
@@ -19,6 +20,7 @@ export function graphics(g,paper) {
     })[style]||['#f5f0e2','#232421']
     c.save()
     c.translate(x,y)
+    c.scale(width/512,1)
     c.fillStyle=bg;c.fillRect(0,0,512,64)
     c.font='bold 43px "Arial",sans-serif'
     const span=c.measureText(text).width
@@ -36,7 +38,7 @@ export function graphics(g,paper) {
   return canvas
 }
 
-const TAU=Math.PI*2
+const PI=Math.PI,TAU=PI*2
 const sin=Math.sin,cos=Math.cos
 function illustrator(c) {
   function stroke(points,color,w=2,fill=false) {
@@ -68,7 +70,7 @@ function display(c,id){
   const colors=['#a6f5be','#ffc36a','#9cdde0','#f2974b','#bde9a4','#c7e9be','#dfd8ac','#78deb2']
   const hi=colors[id%colors.length]
   const mid=hi+'ab',dim=hi+'46',trace=hi+'20',white='#eaf4d3'
-  const captions=['MAPA DOLINY','DRGANIA GRUNTU','MODUŁY BAZY','NASŁUCH','ZASILANIE','ŁĄCZNOŚĆ','SZLAK TERENOWY','PRZEPŁYWY','TERMOSTATY','PASMO 3','FILTRY','SYNC / RX','HODOWLA','REJESTR','OBIEG WODY','RADAR OPADÓW']
+  const captions=['MAPA DOLINY','DRGANIA GRUNTU','MODUŁY BAZY','NASŁUCH','ZASILANIE','ŁĄCZNOŚĆ','SZLAK TERENOWY','PRZEPŁYWY','TERMOSTATY','PASMO 3','FILTRY','SYNC / RX','HODOWLA','MIKROSKOP','WIDMO EMISJI','WSTĘŻNICA']
   line(0,0,512,384,'#091211')
   line(0,0,512,384,hi+'0c')
   box(14,12,484,358,dim)
@@ -100,7 +102,64 @@ function display(c,id){
       for(let j=0;j<9;j++)line(x+82+j*6,y+i*20-6,4,11,j<=stop?col:trace)
     }
   }
-  if(id===12){
+  if(id===15){
+    grid(27,65,283,249,12,10)
+    c.save();c.translate(154,154);c.rotate(-.179)
+    for(let i=0;i<42;i++){
+      const t=i/41
+      const r=94*Math.sqrt(1-t*t)
+      const points=[]
+      for(let j=0;j<=32;j++){
+        const a=j*TAU/32
+        points.push([r*Math.cos(a),r*(.141+.031*sin(11*a))*Math.sin(a)-t*75])
+      }
+      stroke(points,i===0?white:i%6?dim:mid,i===0?2.45:.942)
+    }
+    for(let j=0;j<21;j++){
+      const a=j*TAU/21,points=[],tail=[]
+      const distance=61+72*noise()
+      for(let i=0;i<41;i++){
+        const b=i*PI/80,t=i/40
+        points.push([94*Math.cos(b)*cos(a),13*cos(b)*sin(a)-75*sin(b)])
+        tail.push([94*cos(a)*(1-t*.819)+17*sin(a)+t*(12*sin(a+8*t)+9*sin(a+13*t)),13*sin(a)+t*distance])
+      }
+      stroke(points,hi,j%2?.87:1.55)
+      stroke(tail,j%3?hi:'#ffb360',j%3?1.32:2.08)
+    }
+    c.restore()
+    box(44,76,216,96,mid)
+    stroke([[205,141],[273,94],[326,94]],white,1.3)
+    text(329,87,'P – 07',hi,27)
+    text(331,118,'LAGUNA',white,16)
+    text(331,147,'4 OKAZY',mid,16)
+    bars(330,181,4)
+    graph(328,265,151,46,2.4,.51,hi)
+  }else if(id===14){
+    grid(37,71,428,199,16,8)
+    for(let i=0;i<157;i++){
+      const x=i/157
+      const peak=92*Math.exp(-((x-.326)**2)*513)+147*Math.exp(-((x-.456)**2)*276)+81*Math.exp(-((x-.746)**2)*891)
+      const h=7+noise()*23+peak
+      line(42+i*2.664,261-h,1.94,h,'hsl('+(257-248*x)+', 71%, 68%)')
+    }
+    for(let i=0;i<7;i++)text(42+66*i,284,String(400+i*50),white,16)
+    line(231,58,1.5,204,white);text(247,78,'536 nm',white,17)
+    text(39,310,'PRÓBKA   08 / 21',hi,16)
+    text(462,310,'F – 3.8',mid,16,'right')
+  }else if(id===13){
+    grid(31,60,282,260,11,11)
+    circle(170,189,118,mid,2)
+    for(let j=0;j<57;j++){
+      const a=noise()*TAU,r=Math.sqrt(noise())*96
+      const x=170+cos(a)*r,y=189+sin(a)*r,k=4+noise()*14
+      circle(x,y,k,dim,3);circle(x,y,k*.86,hi,1)
+      circle(x+.25*k,y-.2*k,k*.25,white,1.66)
+    }
+    line(40,291,63,3,white);text(40,311,'20 μm',white,15)
+    text(334,85,'A – 03',hi,23)
+    text(334,121,'× 400',white,23)
+    bars(333,163,6)
+  }else if(id===12){
     grid(25,60,277,256,11,10)
     const o=[96,304]
     for(let i=0;i<42;i++){
@@ -164,19 +223,16 @@ function display(c,id){
     }
     case 2:{
       grid(26,65,296,246,12,10)
-      line(39,155,270,43,dim)
-      for(const [i,x,w] of [[1,38,77],[2,123,100],[3,231,77]]){
-        c.beginPath();c.roundRect(x,141,w,71,16);c.fillStyle='#0c1918';c.fill()
+      const map=diagram(273,202,38,83)
+      for(const {room,x,y,w,h} of map.rooms){
+        c.beginPath();c.roundRect(x+3,y+3,w-6,h-6,13);c.fillStyle='#0c1918';c.fill()
         c.strokeStyle=hi;c.lineWidth=2;c.stroke()
-        for(let j=0;j<3;j++)box(x+14+j*(w-40)*.5,147,13,9,mid)
-        line(x+8,193,w-16,3,dim)
-        text(x+w*.5,176,'0'+i,white,19,'center')
-        const y=i===2?93:264
-        line(x+w*.5,176+(y>176?36:-36),2,y>176?38:-36,hi)
-        circle(x+w*.5,y,11,white,2)
-        circle(x+w*.5,y,4,hi,4)
-        circle(x+w*.5,y,20,dim,1.6)
+        line(x+12,y+h-14,w-24,3,dim)
+        text(x+w*.5,y+h*.5,room.id,white,19,'center')
+        circle(x+w-13,y+15,3,hi,3)
       }
+      for(const {at:[x,y],sideways} of map.ports)
+        line(x-(sideways?9:4),y-(sideways?4:9),sideways?18:8,sideways?8:18,white)
       text(342,77,'CZUJNIKI',hi,16)
       bars(339,109,9)
       text(342,305,'101.3 kPa',white,19)

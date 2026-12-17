@@ -180,7 +180,7 @@ export function lamp(g,x,y,z,dir=1,shade=M.teal){
 }
 export function desk(g,w,h,d,top=M.putty){
   g.box(M.ash,0,h-.062,0,w-.014,.064,d-.019,.015)
-  g.box(top,0,h-.024,0,w,.048,d,.012)
+  g.box(top,0,h-.024,0,w,.048,d,.012,null,top===M.counter?{step:.012}:{})
   g.box(M.gunmetal,0,h-.051,d*.5,.963*w,.008,.011)
   for(const k of both){
     g.box(M.sand,k*(w*.5-.085),h-.136,0,.071,.089,d*.912,.012)

@@ -1,4 +1,4 @@
-import {DataTexture,CanvasTexture,Texture,LinearFilter,LinearMipmapLinearFilter,MirroredRepeatWrapping,RGBAFormat,UnsignedByteType} from 'three'
+import {DataArrayTexture,CanvasTexture,Texture,LinearFilter,MirroredRepeatWrapping} from 'three'
 import {graphics} from '../scene/graphics.js'
 
 function imageAsset(source) {
@@ -23,19 +23,16 @@ export async function makeTextures(g,data){
   const [ravine,rainwood,marsh,fronds,bark,steel,paint,paper,baked]=await Promise.all([
     ...['ravine','rainwood','marsh','fronds','bark','steel','enamel','fieldnotes'].map(name=>imageAsset(data[name])),inflate(data.radiance)
   ])
-  const {height,width,count,objects}=data.meta
-  if(g.atlas.h!==height||g.atlas.n!==count||objects!==g.count||baked.length!==width*height*16)
+  const {height,width,count,objects,layers}=data.meta
+  if(g.atlas.h!==height||g.atlas.n!==count||objects!==g.count||layers!==6||baked.length!==width*height*4*layers)
     throw Error('Oświetlenie nie pasuje do modelu. Przelicz je za pomocą tools/bake.sh.')
   const art=new CanvasTexture(graphics(g,paper))
   art.flipY=false
   art.anisotropy=8
-  const maps=[0,1,2,3].map(i=>{
-    const len=width*height*4
-    const t=new DataTexture(baked.subarray(len*i,len*(i+1)),width,height,RGBAFormat,UnsignedByteType)
-    t.magFilter=t.minFilter=LinearFilter
-    t.needsUpdate=true
-    return t
-  })
+  // Six light bases share a single texture unit in both shader stages.
+  const maps=new DataArrayTexture(baked,width,height,layers)
+  maps.magFilter=maps.minFilter=LinearFilter
+  maps.needsUpdate=true
   return {
     ravine:texture(ravine),rainwood:texture(rainwood),marsh:texture(marsh),
     fronds:texture(fronds,false),bark:texture(bark),steel:texture(steel),paint:texture(paint),art,maps

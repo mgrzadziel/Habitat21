@@ -1,16 +1,21 @@
 import * as T from 'three'
 import {vertex,fragment,skyVert,skyFrag,fullscreen,glass} from './shaders.js'
 import {reduce,expand,scatter,composite,finish,denoise} from './post.js'
-import {SUN,FRONT,REAR,ROOMS,CEIL,SIDE} from '../scene/plan.js'
+import {SUN,ROOMS,CEIL,BOUNDS,BIO} from '../scene/plan.js'
+import {BENCH_HEIGHT} from '../scene/materials.js'
+import {driftGLSL,updateColony,POSE_SIZE} from '../scene/drift.js'
 import {Lighting} from './lighting.js'
 import {Blinds,particles} from './atmosphere.js'
 import {Photo} from './photo.js'
 import {Rainforest} from './forest.js'
 import {weather} from './weather.js'
+import {Fauna} from './fauna.js'
+import {Glassware} from './glassware.js'
 const uniform=value=>({value})
 const vertexNormal=/* glsl */`
+  ${driftGLSL}
   void main(){
-    vec4 p=vec4(position,1.);
+    vec4 p=vec4(posed(position,uv.y),1.);
     #ifdef USE_INSTANCING
       p=instanceMatrix*p;
     #endif
@@ -22,7 +27,7 @@ const depthFrag=/* glsl */`
 `
 const buffer=(options={})=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType,...options})
 const mip={minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true}
-const probes=['uFront','uLab','uCabin']
+const probes=ROOMS.map(r=>'uProbe'+r.id)
 const jitter=(i,base)=>{
   let w=1,v=0
   for(;i>0;i=Math.floor(i/base)){
@@ -46,18 +51,25 @@ export class View {
     this.frame=0
     this.history=0
     this.previous={}
+    this.anchors=g.anchors
+    const spots=g.lights.filter(l=>l[12]>0)
     const {ravine,rainwood,marsh,steel,paint,art,maps}=textures
     const u=this.uniforms={
       uRavine:uniform(ravine),uWoods:uniform(rainwood),uMarsh:uniform(marsh),
       uSteel:uniform(steel),uPaint:uniform(paint),uArt:uniform(art),
       uRain:uniform(.37),uWet:uniform(.69),uFlash:uniform(0),uStill:uniform(false),
       uCanopy:uniform(null),uTreeMatrix:uniform(new T.Matrix4()),
-      uMapA:uniform(maps[0]),uMapB:uniform(maps[1]),uMapC:uniform(maps[2]),uMapD:uniform(maps[3]),
+      uMaps:uniform(maps),uBio:uniform(1),uWork:uniform(1),
+      uPose:uniform(updateColony(new Float32Array(POSE_SIZE*4),g.anchors,0)),
+      uSpots:uniform(spots.map(l=>new T.Vector4(l[0],l[1],l[2],l[11]))),
+      uCones:uniform(spots.map(l=>new T.Vector4(l[8],l[9],l[10],l[12]))),
+      uSpotPower:uniform(new Float32Array(spots.map(l=>l[3]))),
       uTime:uniform(0),uFrame:uniform(0),uBlend:uniform(0),uLamp:uniform(1),uSky:uniform(1.03),uDay:uniform(1),
       uSun:uniform(new T.Vector3(...SUN).normalize()),uPower:uniform(new T.Vector3(10,6.65,3.8)),
       uLightMatrix:uniform(new T.Matrix4()),uShadow:uniform(null),uExposure:uniform(.84),
       uReflecting:uniform(false),uMirror:uniform(new T.Matrix4()),uReflection:uniform(null),uMirrorValid:uniform(false),
-      uCapture:uniform(true),uFront:uniform(null),uLab:uniform(null),uCabin:uniform(null),
+      uBenchProjection:uniform(new T.Matrix4()),uBenchMap:uniform(null),uBenchValid:uniform(false),
+      uCapture:uniform(true),...Object.fromEntries(probes.map(k=>[k,uniform(null)])),
       uInvVP:uniform(new T.Matrix4()),uClip:uniform(new T.Vector2(.028,48)),uEye:uniform(this.camera.position),
       uDepth:uniform(null),uSteps:uniform(48),uHistoryWeight:uniform(0),
       uAir:uniform(.385),uGrain:uniform(.79),uGlow:uniform(.9),uBlinds:uniform(0)
@@ -68,8 +80,10 @@ export class View {
     this.windows=[]
     this.floors=[]
     for(const batch of g.parts){
+      if(batch.flags.vessel)continue
       const mesh=new T.Mesh(batch.geometry(),batch.flags.glass?clear:opaque)
       mesh.name=batch.name
+      mesh.geometry.userData.colony=!!batch.flags.colony
       this.chunks.push(mesh)
       if(batch.flags.glass)this.windows.push(mesh)
       if(batch.name.startsWith('Pokład'))this.floors.push(mesh)
@@ -83,19 +97,24 @@ export class View {
     scene.add(this.sky)
     this.forest=new Rainforest(scene,u,textures)
     this.weather=weather(scene,u)
+    this.fauna=new Fauna(this.weather,u)
     this.blinds=new Blinds(scene,u)
     this.dust=particles(u)
     scene.add(this.dust)
-    const w=4096,h=1536
+    const w=4096,h=2048
     this.shadow=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})
-    this.depth=new T.ShaderMaterial({vertexShader:vertexNormal,fragmentShader:depthFrag,side:T.DoubleSide,colorWrite:false})
+    this.depth=new T.ShaderMaterial({uniforms:{uPose:u.uPose},vertexShader:vertexNormal,fragmentShader:depthFrag,side:T.DoubleSide,colorWrite:false})
     this.lightCam=new T.OrthographicCamera(-8.8,8.8,4.95,-4.95,.05,30)
     this.hdr=buffer({depthBuffer:true,samples:4,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
     this.mirror=buffer({depthBuffer:true,...mip})
-    this.probes=ROOMS.map(({from,to})=>{
+    this.bench=buffer({depthBuffer:true,...mip})
+    this.benchPlane=new T.Plane()
+    this.clipPlane=new T.Vector4()
+    this.corner=new T.Vector4()
+    this.probes=ROOMS.map(({x,z})=>{
       const target=new T.WebGLCubeRenderTarget(256,{...mip,type:T.HalfFloatType})
       const cube=new T.CubeCamera(.038,40,target)
-      cube.position.set(0,1.43,(from+to)/2)
+      cube.position.set(x,1.43,z)
       return cube
     })
     this.shafts=buffer()
@@ -108,12 +127,13 @@ export class View {
     })
     this.down=post(reduce,['uSource','uBright'])
     this.up=post(expand,['uLow','uDetail'])
-    this.scatter=post(scatter,[])
+    this.scatter=post(scatter.replaceAll('N_SPOTS',String(spots.length)),[])
     this.comp=post(composite,['uScene','uShafts','uHistory'])
     this.cleanPhoto=post(denoise,['uSource','uCount'])
     this.final=post(finish,['uSource','uBloom'])
     this.quad=new T.Mesh(new T.PlaneGeometry(2,2),this.final)
     this.quad.frustumCulled=false
+    this.glassware=new Glassware(this,g)
     this.lighting=new Lighting(this)
     this.photo=new Photo(this)
     this.resize()
@@ -121,13 +141,19 @@ export class View {
     this.capture()
   }
   updateSun(){
-    const camera=this.lightCam,u=this.uniforms,center=new T.Vector3(0,1.46,(FRONT+REAR)/2)
-    camera.position.copy(center).addScaledVector(u.uSun.value,15)
+    const camera=this.lightCam,u=this.uniforms
+    const center=new T.Vector3((BOUNDS.x0+BOUNDS.x1)/2,CEIL/2,(BOUNDS.z0+BOUNDS.z1)/2)
+    const reach=4+.5*Math.hypot(BOUNDS.x1-BOUNDS.x0,CEIL,BOUNDS.z1-BOUNDS.z0)
+    camera.position.copy(center).addScaledVector(u.uSun.value,reach)
+    camera.far=reach*2
     camera.up.set(u.uSun.value.y,-u.uSun.value.x,0).normalize()
     camera.lookAt(center)
     camera.updateMatrixWorld(true)
-    const bounds=new T.Box3(new T.Vector3(-SIDE-.396,-.239,FRONT-.425),new T.Vector3(SIDE+.396,CEIL+.239,REAR+.425))
-    bounds.applyMatrix4(camera.matrixWorldInverse)
+    const bounds=new T.Box3()
+    for(const {x0,x1,z0,z1} of ROOMS){
+      const box=new T.Box3(new T.Vector3(x0-.396,-.239,z0-.425),new T.Vector3(x1+.396,CEIL+.239,z1+.425))
+      bounds.union(box.applyMatrix4(camera.matrixWorldInverse))
+    }
     camera.left=bounds.min.x
     camera.right=bounds.max.x
     camera.bottom=bounds.min.y
@@ -185,10 +211,36 @@ export class View {
     this.floors.forEach(o=>o.visible=false)
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene,mc)
+    if(p.x>BIO.x0-.601&&p.z>=BIO.z0-.42&&p.z<=BIO.z1+.42&&p.y>BENCH_HEIGHT+.028)
+      this.reflectBench(p)
+    else u.uBenchValid.value=false
     this.floors.forEach(o=>o.visible=true)
     u.uReflection.value=this.mirror.texture
     u.uReflecting.value=false
     u.uMirrorValid.value=true
+  }
+  reflectBench(p) {
+    // Clip away the cabinets below the steel. Replace the near plane of
+    // the reflected camera, leaving the original lens for reprojection.
+    const mc=this.mirrorCam,u=this.uniforms
+    mc.position.y=2*BENCH_HEIGHT-p.y
+    mc.updateMatrixWorld(true)
+    u.uBenchProjection.value.multiplyMatrices(mc.projectionMatrix,mc.matrixWorldInverse)
+    const plane=this.benchPlane.setComponents(0,1,0,-BENCH_HEIGHT-.0004)
+    plane.applyMatrix4(mc.matrixWorldInverse)
+    const v=this.clipPlane.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant)
+    const q=this.corner.set(Math.sign(v.x),Math.sign(v.y),1,1).applyMatrix4(mc.projectionMatrixInverse)
+    const d=v.dot(q)
+    if(d<.0001){u.uBenchValid.value=false;return}
+    v.multiplyScalar(2/d)
+    const e=mc.projectionMatrix.elements
+    e[2]=v.x-e[3];e[6]=v.y-e[7];e[10]=v.z-e[11];e[14]=v.w-e[15]
+    mc.projectionMatrixInverse.copy(mc.projectionMatrix).invert()
+    u.uBenchMap.value=null
+    this.renderer.setRenderTarget(this.bench)
+    this.renderer.render(this.scene,mc)
+    u.uBenchMap.value=this.bench.texture
+    u.uBenchValid.value=true
   }
   resize(){
     const area=[960000,this.pixelBudget,4800000][this.quality]
@@ -205,11 +257,13 @@ export class View {
     this.renderer.setSize(w,h,false)
     this.hdr.setSize(w,h)
     this.mirror.setSize(Math.ceil(w*.62),Math.ceil(h*.62))
+    this.bench.setSize(Math.ceil(w*.62),Math.ceil(h*.62))
     this.shafts.setSize(Math.ceil(w*.5),Math.ceil(h*.5))
     this.temporal.forEach(b=>b.setSize(w,h))
     this.pyramid.forEach((pair,j)=>pair.forEach(b=>b.setSize(Math.ceil(w/2**(j+1)),Math.ceil(h/2**(j+1)))))
     this.history=0
     this.uniforms.uMirrorValid.value=false
+    this.uniforms.uBenchValid.value=false
     this.uniforms.uSteps.value=[24,48,80][this.quality]
     this.frameTimes.length=0
   }
@@ -266,10 +320,12 @@ export class View {
       return
     }
     u.uTime.value=time
+    updateColony(u.uPose.value,this.anchors,this.forest.frozen?.time??time)
     u.uFrame.value=frame%1024
     if(tracing)photo.lens(time)
     else {
       this.forest.update(r)
+      this.fauna.update()
       if(this.quality>0&&(this.history===0||frame%24===0))this.reflect(p)
       if(this.history>0)c.setViewOffset(this.hdr.width,this.hdr.height,jitter(frame%32+1,2),jitter(frame%32+1,3),this.hdr.width,this.hdr.height)
       else c.clearViewOffset()
@@ -284,6 +340,7 @@ export class View {
       r.setRenderTarget(image)
       r.render(this.scene,c)
     }
+    this.glassware.render(c,image)
     u.uDepth.value=image.depthTexture
     this.pass(this.scatter,this.shafts)
     const current=this.temporal[this.history%2],previous=this.temporal[1-this.history%2]

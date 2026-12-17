@@ -6,18 +6,18 @@ import {shared} from './shaders.js'
 // component of growth encodes compliance relative to each blade's petiole.
 const wind=/* glsl */`
 attribute vec4 growth;
-uniform float uTime,uRain;
+uniform float uWindTime,uWindRange;
 varying vec2 coord;
 varying vec4 life;
 varying vec3 world,norm;
 void main(){
   vec3 p=position;
-  float t=uTime*(.741+.26*uRain);
+  float t=uWindTime;
   float wave=sin(p.z*.91+p.x*.537+t*1.737)+.534*sin(t*3.771+p.y*1.118+p.z);
   float gust=.55+.47*sin(.74*t+p.z*.319+p.x*.193);
   vec3 flow=vec3(.62,-.159,.385)*(.39+wave*gust);
   flow.y+=.163*sin(t*4.99+growth.y*22.);
-  p+=flow*growth.w*(.026+.047*uRain);
+  p+=flow*growth.w*uWindRange;
   world=p;
   norm=normal;
   coord=uv;
@@ -150,7 +150,7 @@ export class Rainforest {
     this.root=new T.Group()
     this.root.name='Las deszczowy'
     scene.add(this.root)
-    const uniforms={...u,uBark:{value:textures.bark},uFronds:{value:textures.fronds}}
+    const uniforms={...u,uBark:{value:textures.bark},uFronds:{value:textures.fronds},uWindTime:{value:0},uWindRange:{value:.043}}
     const common={uniforms,vertexShader:wind,side:T.DoubleSide}
     this.material=new T.ShaderMaterial({...common,fragmentShader:leaves})
     this.shadow=new T.ShaderMaterial({...common,fragmentShader:occluders,colorWrite:false})
@@ -169,8 +169,11 @@ export class Rainforest {
     this.lastTime=-5
   }
   update(r,force=false){
-    const u=this.u,t=u.uTime.value
-    if(!force&&(u.uDay.value<=0||Math.abs(this.lastTime-t)<.105))return
+    const u=this.u,t=this.frozen?.time??u.uTime.value
+    const wind=this.material.uniforms
+    wind.uWindTime.value=t*.84
+    wind.uWindRange.value=this.frozen?.span??(.026+.047*u.uRain.value)
+    if(!force&&(u.uDay.value<=0||Math.abs(this.lastTime-t)<.102))return
     this.lastTime=t
     const cam=this.camera,sun=u.uSun.value
     cam.position.copy(this.center).addScaledVector(sun,36)

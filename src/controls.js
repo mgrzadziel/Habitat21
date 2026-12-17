@@ -1,7 +1,8 @@
-import {START,ROOMS,VIEWS,roomAt} from './scene/plan.js'
+import {START,ROOMS,VIEWS,roomAt,HALL_VIEW,BIO,inRoom} from './scene/plan.js'
 import {phases} from './render/lighting.js'
 import {Walk} from './walk.js'
 import {CabinSound} from './audio.js'
+import {Navigation,linkedRoom} from './navigation.js'
 const $=id=>document.getElementById(id)
 const group=s=>[...document.querySelectorAll(s)]
 const icon=(id,name)=>$(id).querySelector('use').setAttribute('href','#'+name)
@@ -17,14 +18,15 @@ const rainName=x=>x===0?'Bez deszczu':x<.45?'Mżawka':x<.865?'Deszcz':'Ulewa'
 const opening=()=>innerWidth/innerHeight<1?{...START,x:-.163,yaw:1.018}:START
 const movement=['KeyA','KeyW','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','PageUp','PageDown','KeyC','ShiftLeft','ShiftRight','ControlLeft','KeyZ']
 const standingMotion=['KeyA','KeyW','KeyS','KeyD','ArrowUp','ArrowDown']
-const pages=['Light','Camera','Photo','Help']
+const pages=['Map','Light','Camera','Photo','Help']
 export class Controls {
   constructor(canvas,g,view){
     this.canvas=canvas
     this.view=view
     this.sun=view.lighting
     this.walk=new Walk(g.obstacles)
-    this.walk.reset(opening())
+    const first=linkedRoom(location.hash)
+    this.walk.reset(first<0?opening():VIEWS[first])
     this.sound=new CabinSound()
     this.p=this.walk.pose
     this.touch=matchMedia('(pointer:coarse)').matches
@@ -42,6 +44,8 @@ export class Controls {
     this.touchStick=null
     this.seated=false
     this.lastLamp=1
+    this.navigation=new Navigation($('roomPlan'),$('roomChoices'),i=>this.chooseRoom(i))
+    window.addEventListener('hashchange',()=>this.chooseRoom(linkedRoom(location.hash)))
     this.handleKeys()
     this.handlePointer()
     this.settings()
@@ -55,6 +59,7 @@ export class Controls {
   }
   setActive(value){
     this.active=value
+    if(!value)this.hintKey=''
     document.body.classList.toggle('active',value)
     $('hud').inert=value||this.panel
     if(!value) {
@@ -234,6 +239,14 @@ export class Controls {
         document.body.classList.remove('clean')
         return
       }
+      if(e.code==='KeyN'){
+        if(!e.repeat)this.dialog(this.panelPage==='Map'?null:'Map')
+        return
+      }
+      if(this.panelPage==='Map'&&/^Digit[1-9]$/.test(e.code)&&+e.code[5]<=ROOMS.length){
+        if(!e.repeat)this.chooseRoom(+e.code[5]-1)
+        return
+      }
       if(e.code==='KeyO'||e.code==='Slash'){
         if(!e.repeat)this.dialog(this.panel?null:e.code==='KeyO'?'Light':'Help')
         return
@@ -258,9 +271,11 @@ export class Controls {
         case 'KeyP':this.save();break
         case 'KeyK':this.photo();break
         case 'KeyE':this.interact();break
-        case 'Digit1':case 'Digit2':case 'Digit3':case 'Digit4':this.goto(Number(e.code.slice(5))-1);break
+        case 'Digit0':this.goto(-2);break
         case 'KeyR':this.goto(-1);break
-        default:return
+        default:
+          if(!/^Digit[1-9]$/.test(e.code)||Number(e.code[5])>VIEWS.length)return
+          this.goto(Number(e.code[5])-1)
       }
       e.preventDefault()
     })
@@ -268,13 +283,20 @@ export class Controls {
   }
   goto(n){
     this.seated=false
-    this.walk.reset(n<0?opening():VIEWS[n])
+    this.walk.reset(n===-2?HALL_VIEW:n<0?opening():VIEWS[n])
     this.view.history=0
-    this.toast(n<0?'Habitat 21':n===3?'Śluzy':ROOMS[n].id+'  ·  '+ROOMS[n].name)
+    this.toast(n===-2?'Śluzy':n<0?'Habitat 21':ROOMS[n].id+'  ·  '+ROOMS[n].name)
+  }
+  chooseRoom(n){
+    if(this.panel)this.dialog(null)
+    this.goto(n)
+    if(this.touch)this.setActive(true)
+    this.canvas.focus({preventScroll:true})
   }
   action(){
     if(this.seated)return 'stand'
     const p=this.p,s=-Math.sin(p.yaw),c=-Math.cos(p.yaw)
+    if(inRoom(BIO,p.x,p.z))return 'observe'
     const dx=.321-p.x,dz=-9.121-p.z,d=Math.hypot(dx,dz)
     if(d<1.73&&(dx*s+dz*c)/d>(d<1.05?.65:.82)&&p.pitch<.18)return 'sit'
     if(s<-.23){
@@ -292,6 +314,11 @@ export class Controls {
   interact(){
     const action=this.action()
     if(action==='blind')this.toggleBlinds()
+    if(action==='observe'){
+      this.sun.observe(!this.sun.observation,this.reduced)
+      this.sound.relay(this.sun.observation)
+      this.toast(this.sun.observation?'Obserwacja bioluminescencji':'Światło robocze')
+    }
     if(action==='sit') {
       this.beforeSeat={...this.p}
       this.walk.reset({x:.318,z:-9.137,y:1.291,yaw:.263,pitch:-.108})
@@ -304,6 +331,7 @@ export class Controls {
   }
   dialog(which){
     this.panel=!!which
+    this.panelPage=which
     if(which) {
       this.pause()
       document.body.classList.remove('clean')
@@ -319,6 +347,12 @@ export class Controls {
     $('options').setAttribute('aria-expanded',String(which==='Light'||which==='Camera'))
     $('camera').setAttribute('aria-expanded',String(which==='Photo'))
     $('help').setAttribute('aria-expanded',String(which==='Help'))
+    $('map').setAttribute('aria-expanded',String(which==='Map'))
+    $('reset').hidden=which==='Map'
+    if(which){
+      $('panel').scrollTop=0
+      if(which==='Map')this.navigation.update(this.p)
+    }
     if(which)this.updatePanel()
   }
   setQuality(index) {
@@ -329,6 +363,7 @@ export class Controls {
   }
   restore(){
     this.sun.bulbs=this.lastLamp=1
+    this.sun.observe(false,this.reduced)
     this.sun.ev=0
     const photo=this.view.photo
     photo.set(false)
@@ -345,6 +380,12 @@ export class Controls {
     this.toast('Przywrócono ustawienia')
   }
   settings(){
+    $('map').onclick=()=>this.dialog('Map')
+    $('discover').onclick=()=>{
+      if(this.action()==='observe')this.interact()
+      else this.chooseRoom(BIO.index)
+    }
+    $('startView').onclick=()=>this.chooseRoom(-1)
     $('options').onclick=$('touchMenu').onclick=()=>this.dialog('Light')
     $('camera').onclick=()=>this.dialog('Photo')
     $('help').onclick=()=>this.dialog('Help')
@@ -429,7 +470,7 @@ export class Controls {
       const url=URL.createObjectURL(blob)
       const a=document.createElement('a')
       a.href=url
-      a.download='Habitat21-'+ROOMS[roomAt(this.p.z)].name+'-'+Date.now()+'.png'
+      a.download='Habitat21-'+ROOMS[roomAt(this.p.x,this.p.z)].name+'-'+Date.now()+'.png'
       a.click()
       setTimeout(()=>URL.revokeObjectURL(url),20000)
       this.toast('Zapisano kadr')
@@ -454,9 +495,26 @@ export class Controls {
     if(this.view.frame%6===0){
       this.sound.update(p,this.sun.rain,this.view.uniforms.uDay.value,this.view.blinds.value)
       if(this.panel)this.updatePanel()
+      if(this.panelPage==='Map')this.navigation.update(p)
+      const state=inRoom(BIO,p.x,p.z)?(this.sun.observation?'work':'observe'):'visit'
+      const discover=$('discover')
+      if(discover.dataset.state!==state){
+        discover.dataset.state=state
+        discover.firstElementChild.textContent=state==='visit'?String(BIO.index+1):'E'
+        discover.lastElementChild.textContent=state==='visit'?'Laboratorium':state==='work'?'Światło robocze':'Bioluminescencja'
+      }
       const key=this.active?this.action():''
-      $('interaction').hidden=!key||(key==='stand'&&!this.touch&&this.seatTime>3)
-      if(key)$('interaction').lastElementChild.textContent=key==='sit'?'Usiądź przy pulpicie':key==='stand'?'Wstań':this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'
+      if(key!==this.hintKey){
+        this.hintKey=key
+        this.hintStart=performance.now()
+      }
+      const read=key==='observe'&&performance.now()-this.hintStart>6400
+      $('interaction').hidden=!key||(!this.touch&&(read||key==='stand'&&this.seatTime>3))
+      if(key)$('interaction').lastElementChild.textContent={
+        sit:'Usiądź przy pulpicie',stand:'Wstań',
+        observe:this.sun.observation?'Przywróć światło robocze':'Obserwuj bioluminescencję',
+        blind:this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'
+      }[key]
     }
   }
 }

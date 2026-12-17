@@ -9,7 +9,7 @@
   <style>/*STYLE*/</style>
 </head>
 <body>
-  <canvas id="scene" aria-label="Habitat 21, baza badawcza w lesie deszczowym. Ruch klawiszami W, A, S, D. Kliknij, aby sterować kamerą." tabindex="0"></canvas>
+  <canvas id="scene" aria-label="Habitat 21, baza badawcza w lesie deszczowym. Ruch klawiszami W, A, S, D. N otwiera plan, 4 przenosi do laboratorium. Kliknij, aby sterować kamerą." tabindex="0"></canvas>
   <svg width="0" height="0" id="symbols" aria-hidden="true">
     <symbol id="mark" viewBox="0 0 44 44">
       <circle cx="26" cy="17" r="15" fill="#ed9759" stroke="none"/>
@@ -17,6 +17,7 @@
       <path fill="currentColor" stroke="none" d="M7 36Q1 32 5 23Q10 27 7 36M11 30Q5 24 11 15Q15 21 11 30M16 24Q12 17 19 10Q21 17 16 24M22 18Q20 11 27 7Q28 13 22 18M27 13Q30 6 36 7Q35 11 27 13M21 19Q28 13 36 16Q32 21 21 19M15 25Q23 19 33 23Q25 28 15 25M10 32Q18 25 27 30Q20 35 10 32M6 38Q13 33 20 37Q14 41 6 38"/>
     </symbol>
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="6.5"/><path d="M12 6v4"/></symbol>
+    <symbol id="floorplan" viewBox="0 0 24 24"><path d="M3 19V5L9 3l6 2 6-2v14l-6 2-6-2-6 2ZM9 3v14m6-12v14"/></symbol>
     <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
     <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l5.5 6M16 15l5.5-6"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
@@ -53,10 +54,11 @@
       <span class="desktop"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Ruch</span>
       <button class="desktop" id="enter"><svg><use href="#mouse"/></svg><span>Kliknij, by się rozejrzeć</span></button>
       <span class="desktop"><kbd>T</kbd> Światło</span>
-      <span class="desktop weather"><kbd>G</kbd> Deszcz</span>
+      <button class="desktop" id="discover"><kbd>4</kbd><span>Laboratorium</span></button>
       <span class="touch">Lewy kciuk steruje ruchem, prawy kamerą</span>
     </div>
     <nav aria-label="Narzędzia">
+      <button id="map" data-tip="Plan habitatu · N" aria-expanded="false" aria-label="Plan habitatu"><svg><use href="#floorplan"/></svg><span>Plan</span></button>
       <button id="audio" data-tip="Dźwięk · M" aria-pressed="false" aria-label="Dźwięk"><svg><use href="#mute"/></svg></button>
       <button id="camera" data-tip="Tryb foto · K" aria-expanded="false" aria-label="Tryb foto"><svg><use href="#photo"/></svg></button>
       <button id="options" data-tip="Pogoda i obraz · O" aria-expanded="false" aria-label="Pogoda i obraz"><svg><use href="#settings"/></svg></button>
@@ -70,6 +72,7 @@
   <aside id="panel" hidden aria-label="Ustawienia habitatu">
     <div class="header">
       <div class="tabs">
+        <button id="tabMap" aria-pressed="false">Plan</button>
         <button id="tabLight" aria-pressed="true">Klimat</button>
         <button id="tabCamera" aria-pressed="false">Obraz</button>
         <button id="tabPhoto" aria-pressed="false">Foto</button>
@@ -77,6 +80,12 @@
       </div>
       <button id="dismiss" aria-label="Zamknij"><svg><use href="#close"/></svg></button>
     </div>
+    <section id="mapPage" hidden>
+      <h2>Plan habitatu</h2>
+      <svg id="roomPlan" viewBox="0 0 310 205" aria-hidden="true"></svg>
+      <div id="roomChoices" role="group" aria-label="Przejdź do pomieszczenia"></div>
+      <button id="startView"><svg><use href="#sunrise"/></svg>Widok na las</button>
+    </section>
     <section id="lightPage">
       <div class="phaseHead"><h2 id="phaseName">Złota godzina</h2><button id="cycle" aria-pressed="false"><svg><use href="#start"/></svg> Cykl</button></div>
       <div id="presets">
@@ -135,11 +144,13 @@
         <div class="mapping"><span>Ruch</span><span>W A S D</span></div>
         <div class="mapping"><span>Szybszy krok / Kucanie</span><span>Shift / C</span></div>
         <div class="mapping"><span>Przybliżenie</span><span>Przytrzymaj Z</span></div>
-        <div class="mapping"><span>Fotel i osłony</span><span>E</span></div>
+        <div class="mapping"><span>Fotel, osłony, bioluminescencja</span><span>E</span></div>
         <div class="mapping"><span>Pora dnia / Deszcz</span><span>T / G</span></div>
         <div class="mapping"><span>Lampy / Osłony</span><span>L / B</span></div>
         <div class="mapping"><span>Obserwatorium, pracownia, kabina</span><span>1 2 3</span></div>
-        <div class="mapping"><span>Widok przez śluzy</span><span>4</span></div>
+        <div class="mapping"><span>Laboratorium</span><span>4</span></div>
+        <div class="mapping"><span>Plan habitatu</span><span>N</span></div>
+        <div class="mapping"><span>Widok przez śluzy</span><span>0</span></div>
         <div class="mapping"><span>Powrót na początek</span><span>R</span></div>
         <div class="mapping"><span>Path tracing w bezruchu</span><span>K</span></div>
         <div class="mapping"><span>Zapis kadru / Ukrycie menu</span><span>P / H</span></div>
@@ -148,6 +159,7 @@
       </div>
       <div class="touch">
         <p>Przesuń palcem po lewej stronie, żeby chodzić. Po prawej rozglądaj się. Dotknij ikony suwaków, by ustawić światło i deszcz.</p>
+        <p>Wybierz pomieszczenie na planie, aby się do niego przenieść. W laboratorium dotknij przycisku obserwacji, żeby zobaczyć blask próbek w półmroku.</p>
         <p>Spójrz na fotel w obserwatorium, żeby usiąść. Przy bocznych oknach możesz opuścić osłony.</p>
       </div>
     </section>

@@ -1,7 +1,7 @@
 import {PI,H,TAU,V} from './forge.js'
 import {both,around,circle,screw,fasten,handle,gasket,surround,wireLoom,louvres} from './metal.js'
 import * as M from './materials.js'
-import {LAB,FRONT,REAR,SIDE,CEIL,CENTER,ROOMS} from './plan.js'
+import {FRONT,REAR,SIDE,CEIL,CENTER,ROOMS,PORTS,BIO,wallSpans,localPoint} from './plan.js'
 
 function hatch(g,z,labels) {
   g.at(0,CENTER,z,()=>{
@@ -57,6 +57,7 @@ function hatch(g,z,labels) {
       }
       g.box(M.charcoal,0,1.326,.214,.792,.152,.073,.018)
       g.text(M.parchment,0,1.33,.252,.732,.107,labels[dir<0?0:1],'black')
+      g.light(0,1.408,.323,[1,.734,.428],.012,.107)
       for(const k of both)g.box(M.ledGreen,k*.433,1.306,.228,.045,.027,.021,.005)
       g.at(0,1.468,.156,()=>{
         g.box(M.steel,0,0,0,.55,.09,.102,.017)
@@ -131,7 +132,15 @@ function deck(g,length,id) {
     })
   }
 }
-function ceiling(g,length,id){
+// A port replaces the entire wall lining, including pipes and cove lights.
+function sideSpans(r,k) {
+  const p=localPoint(r,k*SIDE,0)
+  const edge=r.sideways?(p.z>r.z?'z1':'z0'):(p.x>r.x?'x1':'x0')
+  const axis=r.sideways?'x':'z',dir=Math.sign(localPoint(r,0,1)[axis]-r[axis])
+  return wallSpans(r,edge).map(([a,b])=>({z:dir*((a+b)/2-r[axis]),length:b-a}))
+}
+function ceiling(g,r){
+  const {length,index:id}=r
   g.box(M.ash,0,CEIL+.053,0,SIDE*2+.05,.092,length)
   const count=Math.ceil(length/.84),step=length/count
   for(let i=0;i<count;i++){
@@ -151,21 +160,32 @@ function ceiling(g,length,id){
         }
       })
     }
-    for(const k of both)g.at(k*1.669,2.641,z,[0,0,k*.73],()=>{
+  }
+  for(const k of both)for(const {z:ctr,length:span} of sideSpans(r,k))g.at(0,0,ctr,()=>{
+    const count=Math.ceil(span/.84),step=span/count
+    g.cyl(M.bone,k*1.942,2.25,0,.063,span,'z',16)
+    g.box(M.gunmetal,k*1.964,.145,0,.161,.29,span)
+    g.cyl(M.pewter,k*1.823,.171,0,.067,span,'z',18)
+    g.cyl(M.darkBronze,k*1.811,.063,0,.027,span,'z',12)
+    for(let j=0;j<=count;j++)g.cyl(M.gunmetal,k*1.823,.171,j*step-span/2,.078,.049,'z',16)
+    for(let i=0;i<count;i++)g.at(0,0,(i+.5)*step-span*.5,()=>{
+      g.cyl(M.darkBronze,k*1.942,2.25,0,.069,.034,'z',12)
+      g.at(k*1.669,2.641,0,[0,0,k*.73],()=>{
       g.box(M.oat,0,0,0,.991,.107,step-.003,.009)
       g.box(M.bone,0,-.064,0,.932,.038,step-.034,.01)
       if((i+id+(k>0?1:0))%3===0){
         g.box(M.gunmetal,0,-.099,0,.257,.069,step-.14,.015)
-        g.cyl(k===-1?M.strip:M.lamp,0,-.143,0,.048,step-.196,'z',16)
+        const lamp=r===BIO?(k<0?M.stripCold:M.lamp):k<0?M.strip:M.lamp
+        g.cyl(lamp,0,-.143,0,.048,step-.196,'z',16)
         for(const j of both)g.cyl(M.steel,0,-.141,j*(step/2-.123),.061,.06,'z',16)
-        g.light(0,-.204,0,k===-1?[.93,1,.95]:[1,.64,.34],.072,.081)
+        g.light(0,-.204,0,k===-1?[.93,1,.95]:[1,.64,.34],r===BIO?.042:.072,.081)
       }
+      })
     })
-  }
+  })
   for(const k of both){
     g.box(M.gunmetal,k*1.298,2.827,0,.089,.111,length,.009)
     g.cyl(M.pewter,k*1.241,2.766,0,.027,length,'z',12)
-    g.cyl(M.bone,k*1.942,2.25,0,.063,length,'z',16)
     for(let i=0;i<7;i++){
       const n=Math.ceil(length/.512),pts=[]
       for(let j=0;j<=n;j++)pts.push([k*(1.109-i*.031+Math.sin(j*.7)*.027),2.811-.047*Math.abs(Math.sin(j*1.48))-.006*i+g.random(-.004,.005),j*length/n-length/2])
@@ -174,14 +194,9 @@ function ceiling(g,length,id){
     for(let j=0;j<count;j++){
       const z=step*(j+.5)-length/2
       g.box(M.charcoal,k*1.077,2.714,z,.426,.022,.046,.006)
-      g.cyl(M.darkBronze,k*1.942,2.25,z,.069,.034,'z',12)
       g.box(M.gunmetal,k*1.263,2.783,z,.098,.094,.057,.006)
       g.box(M.steel,k*.89,2.812,z,.035,.22,.046,.005)
     }
-    g.box(M.gunmetal,k*1.964,.145,0,.161,.29,length)
-    g.cyl(M.pewter,k*1.823,.171,0,.067,length,'z',18)
-    g.cyl(M.darkBronze,k*1.811,.063,0,.027,length,'z',12)
-    for(let j=0;j<=count;j++)g.cyl(M.gunmetal,k*1.823,.171,j*step-length/2,.078,.049,'z',16)
   }
 }
 function sunshades(g,w,h,kind){
@@ -248,9 +263,8 @@ function bullseye(g,r,y,z,limits,small=false){
     g.section('Iluminator',()=>g.plate(M.glazing,0,0,-.163,2*r+.009,2*r+.009,null,.27),{glass:true})
   })
 }
-function sidewalls(g,from,to,id) {
-  const length=to-from
-  g.section('Burta prawa '+id,()=>g.at(SIDE,0,(to+from)*.5,[0,-H,0],()=>{
+function closedWall(g,r,k) {
+  for(const {z,length} of sideSpans(r,k))g.section('Poszycie '+r.id,()=>g.at(k*SIDE,0,z,[0,-k*H,0],()=>{
     const n=Math.ceil(length/.82),step=length/n
     g.box(M.basalt,0,1.46,-.108,length+.02,2.95,.16)
     for(let i=0;i<n;i++){
@@ -262,7 +276,12 @@ function sidewalls(g,from,to,id) {
       })
     }
   }))
-  g.section('Burta lewa '+id,()=>g.at(-SIDE,0,(to+from)*.5,[0,H,0],()=>{
+}
+function sidewalls(g,r) {
+  const {length,index:id}=r
+  closedWall(g,r,1)
+  if(id>=3)return closedWall(g,r,-1)
+  g.section('Burta lewa '+id,()=>g.at(-SIDE,0,0,[0,H,0],()=>{
     const half=length*.5
     if(id===1){
       for(let j=-1;j<=1;j++){
@@ -287,15 +306,80 @@ function sidewalls(g,from,to,id) {
   }))
 }
 export function hull(g) {
-  for(const [id,{from,to}] of ROOMS.entries()){
-    g.section('Pokład '+id,()=>g.at(0,0,(from+to)/2,()=>deck(g,to-from,id)))
-    g.section('Strop '+id,()=>g.at(0,0,(from+to)/2,()=>ceiling(g,to-from,id)))
-    sidewalls(g,from,to,id)
+  for(const r of ROOMS){
+    g.at(r.x,0,r.z,[0,r.yaw,0],()=>{
+      g.section('Pokład '+r.id,()=>deck(g,r.length,r.index))
+      g.section('Strop '+r.id,()=>ceiling(g,r))
+      sidewalls(g,r)
+      if(r.index>=3&&!PORTS.some(p=>p.a===r&&p.yaw===r.yaw))endCap(g,r)
+    })
+    for(const edge of ['x0','x1','z0','z1']){
+      const depth=r.key==='cabin'&&edge==='z1'?.207:.133
+      const at=r[edge]+(edge[1]==='0'?1:-1)*depth/2
+      for(const [a,b] of wallSpans(r,edge,.715)){
+        if(edge[0]==='x')g.block(at,(a+b)*.5,depth,b-a)
+        else g.block((a+b)*.5,at,b-a,depth)
+      }
+    }
   }
-  hatch(g,0,['03   KABINA','02   PRACOWNIA'])
-  hatch(g,LAB,['02   PRACOWNIA','01   OBSERWATORIUM'])
+  for(const {a,b,x,z,yaw} of PORTS)g.at(x,0,z,[0,yaw,0],()=>{
+    hatch(g,0,[a,b].map(r=>r.id+'   '+r.name.toLocaleUpperCase('pl')))
+    for(const i of both)g.block(1.47*i,0,1.51,.576)
+    g.section('Łączenie '+a.id+' / '+b.id,()=>{
+      g.box(M.ash,0,CEIL,0,4.082,.04,.217)
+      for(const k of both)g.box(M.putty,k*2.013,1.46,0,.055,2.927,.326,.007)
+    })
+  })
   g.section('Panorama',()=>bullseye(g,1.132,1.474,FRONT,[2.053,2.053,1.494,1.466]))
   g.section('Rufa',()=>g.at(0,1.568,REAR,[0,PI,0],()=>windowPane(g,2.52,1.433,.27,[2.045,2.045,1.586,1.371])))
-  g.block(0,FRONT+.045,SIDE*2,.09)
-  for(const z of [0,LAB])for(const i of both)g.block(1.47*i,z,1.51,.576)
+}
+
+// Removable pressure cap. An axial connection takes its place automatically.
+function endCap(g,r){
+  g.section('Dennica '+r.id,()=>g.at(0,1.416,-r.length/2,()=>{
+    g.box(M.basalt,0,0,-.071,4.114,3.051,.138)
+    for(const k of both){
+      g.box(M.sage,k*.997,0,.026,1.988,2.898,.061)
+      g.box(M.ivory,k*1.684,.048,.067,.577,2.574,.086,.02)
+      for(let j=0;j<4;j++)g.at(k*1.686,(j-1.5)*.546,.126,()=>{
+        g.box(M.bone,0,0,0,.495,.541,.067,.011)
+        fasten(g,.47,.533,.036)
+        if(j===0||j===3)louvres(g,M.putty,0,.016,.047,.345,.258)
+        else handle(g,-.143*k,0,.029,.234,.046,.014,M.steel,true)
+      })
+      for(let j=0;j<3;j++){
+        const x=k*(1.297+j*.045)
+        g.cyl([M.rust,M.pewter,M.black][j],x,.06,.098,.019,2.624,'y',10)
+        for(let l=-1;l<=1;l++)g.box(M.steel,x,l*.883,.111,.046,.036,.048)
+      }
+    }
+    g.cyl(M.gunmetal,0,0,.053,1.314,.086,'z',80)
+    g.cyl(M.navy,0,0,.103,1.125,.065,'z',80)
+    for(const [m,i,o,z,d] of [[M.rubber,1.17,1.342,.091,.073],[M.steel,1.182,1.305,.136,.083],
+        [M.rust,1.149,1.183,.15,.043],[M.ivory,1.066,1.164,.109,.066],
+        [M.nickel,1.037,1.078,.134,.062],[M.slate,.62,1.017,.143,.055],[M.pewter,.591,.609,.149,.046]]){
+      circle(g,m,0,0,z,i,o,d,.005,96)
+    }
+    around(g,1.245,40,(i)=>{
+      if(i%5===0){
+        g.box(M.charcoal,-.026,0,.18,.293,.091,.064,.014)
+        g.box(M.mustard,-.081,0,.213,.107,.079,.014)
+      }
+      screw(g,0,0,.178,.024,M.darkBronze,false)
+    })
+    around(g,.955,24,i=>{
+      screw(g,0,0,.172,.016,M.steel)
+      if(i%3===0)g.box(M.gunmetal,-.143,0,.184,.416,.039,.037,.008)
+    })
+    for(const k of both){
+      handle(g,k*.848,0,.188,.541,.065,.022,M.orange,true)
+      g.box(M.black,k*.334,.026,.153,.369,.672,.036,.029)
+      louvres(g,M.slate,k*.334,.026,.175,.331,.61,20)
+    }
+    g.cyl(M.pewter,0,0,.159,.217,.092,'z',32)
+    g.cyl(M.gunmetal,0,0,.221,.142,.043,'z',32)
+    g.text(M.white,0,.775,.176,.574,.089,'ZAMKNIĘCIE  /  '+r.id,'black')
+    g.text(M.white,0,-.764,.176,.384,.059,'UWAGA  •  28 V','warning')
+    g.block(0,.134,3.46,.268)
+  }))
 }

@@ -3,6 +3,7 @@ import {writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
+import {TANK} from '../src/scene/plan.js'
 
 // Render the same Web Audio graph to a pair of sample arrays. No sound
 // device or microphone is accessed to author the preview.
@@ -18,10 +19,11 @@ export async function soundtrack(page,frameList,dest,rate=44100){
       sound.enabled=true
       sound.master.gain.setTargetAtTime(.834,0,.146)
       const tick=j=>{
-        const {z,x,yaw,rain,day,blinds=0,thunder,step}=frameList[j]
+        const {z,x,yaw,rain,day,blinds=0,thunder,step,relay}=frameList[j]
         sound.update({z,x,yaw},rain,day,blinds)
         if(thunder)sound.thunder()
         if(step)sound.foot(step*Math.PI,false,false)
+        if(relay!==undefined)sound.relay(relay)
       }
       tick(0)
       for(let j=1;j<frameList.length;j++){
@@ -56,6 +58,9 @@ if(fileURLToPath(import.meta.url)===resolve(process.argv[1])){
     const rate=44100,frames=Array.from({length:200},(_,i)=>({
       z:-7.7,x:-1.049,yaw:1.04,rain:i<55?.37:i<145?1:0,day:i>139?0:1,thunder:i===84
     }))
+    for(let i=0;i<80;i++)frames.push({
+      x:TANK.x-1.024,z:TANK.z,yaw:i<40?0:Math.PI,rain:.07,day:1,relay:i===20?true:undefined
+    })
     const pcm=await soundtrack(page,frames,'.work/sound.pcm',rate)
     const levels=[]
     let stereo=0
@@ -74,6 +79,16 @@ if(fileURLToPath(import.meta.url)===resolve(process.argv[1])){
     assert(stereo>10)
     assert(levels[7]>levels[16])
     assert(Math.max(...levels.slice(8,12))>levels[7])
+    // Measure energy above the ventilation hum on both sides of the
+    // headset. Turning away should move the audible tank to the left.
+    const air=(start,end)=>{
+      const energy=[0,0]
+      for(let j=start*rate*2;j<end*rate*2;j++)energy[j%2]+=((pcm[j]-pcm[j-2])/32768)**2
+      return energy
+    }
+    const right=air(21,24),left=air(25,28)
+    console.log('Aeration, L/R energy',right,left)
+    assert(right[1]>right[0]&&left[0]>left[1])
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

@@ -1,10 +1,21 @@
 // Base colors are sRGB. Shading and all light transport happen in linear space.
 export const PAINT=0, METAL=1, DECK=2, RUBBER=3, CLOTH=4, GLASS=5, BULB=6,
-  LED=7, CRT=8, LEAF=9, PAPER=10, LEATHER=11, TIMBER=12, TILE=13, SUNSCREEN=14
+  LED=7, CRT=8, LEAF=9, PAPER=10, LEATHER=11, TIMBER=12, TILE=13, SUNSCREEN=14,
+  LIQUID=15, SPECIMEN=16, FIBER=17, COUNTER=18
 export function mat(hex, rough=.54, metal=.09, surface=PAINT, watts=0) {
   return [(hex>>16)/255, ((hex>>8)&255)/255, (hex&255)/255, rough,metal,surface,watts]
 }
 export const tint=(a,k)=>a.map((v,i)=>i<3?Math.min(v*k,1):v)
+// For optical surfaces the last component is the optical path radius in
+// metres. The metal slot gives the scattering density of the enclosed fluid.
+export const clearGlass=(r,hex=0xc6f4f2,fog=0)=>mat(hex,.052,fog,GLASS,r)
+export const counter=mat(0x9ca49a,.195,.673,COUNTER)
+export const BENCH_HEIGHT=.93
+export const solution=(hex,glow=1)=>mat(hex,.122,.028,LIQUID,glow)
+export const silk=(hex,glow=1)=>mat(hex,.36,.065,FIBER,glow)
+export const mint=solution(0x2dffcd,1.66),honey=solution(0xff9a27,2.1),
+  cobalt=solution(0x44befe,1.76),iris=solution(0xb388fa,1.43),pollen=solution(0xb8fc5e,1.26),
+  coral=solution(0xfc5742,1.48),ice=solution(0x67ede9,1.41)
 export const ivory=mat(0xdacfb6), bone=mat(0xc9bea5), white=mat(0xebe4d3),
   sand=mat(0xb7a386), oat=mat(0xa58e74), putty=mat(0xb7afa0), bluegray=mat(0x788681),
   sage=mat(0x868670), mist=mat(0xa1aaa3), ash=mat(0x666762), olive=mat(0x52533e),

@@ -4,10 +4,13 @@ import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {existsSync,mkdirSync} from 'node:fs'
 const candidate=homedir()+'/Library/Caches/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-mac-arm64/chrome-headless-shell'
-export async function inspect({width=1440,height=900,dpr=1,mobile=false}={}) {
+export async function launch(){
   const executablePath=process.env.CHROME||(existsSync(candidate)?candidate:undefined)
   const flags=process.platform==='darwin'?['--enable-gpu','--use-angle=metal']:[]
-  const browser=await chromium.launch({executablePath,args:flags})
+  return chromium.launch({executablePath,args:flags})
+}
+export async function inspect({width=1440,height=900,dpr=1,mobile=false}={}) {
+  const browser=await launch()
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr,hasTouch:mobile,isMobile:mobile})
   const errors=[]
   page.on('console',msg=>{

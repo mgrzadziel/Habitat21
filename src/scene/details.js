@@ -1,5 +1,5 @@
 import {H,PI} from './forge.js'
-import {CENTER,LAB} from './plan.js'
+import {CENTER,PORTS} from './plan.js'
 import {both,fasten,screw,louvres,wireLoom,ribbedHose} from './metal.js'
 import {print} from './props.js'
 import * as M from './materials.js'
@@ -16,7 +16,7 @@ function serviceTag(g,x,y,z,n){
     g.text(M.parchment,0,-.029,.0028,.132,.014,'PLO – 86   03 – 127 A')
   })
 }
-function cooling(g){
+export function cooling(g){
   g.at(1.18,2.528,-4.025,()=>{
     g.box(M.putty,0,0,0,.347,.203,.503,.023)
     g.cyl(M.darkBronze,0,-.119,0,.122,.106,'y',18)
@@ -40,7 +40,7 @@ function cooling(g){
 }
 function labCase(g) {
   // Removable filter cartridge under the locker beside the aft hatch.
-  g.at(1.139,.273,-1.4495,()=>{
+  g.at(1.139,.273,-.384,()=>{
     g.box(M.sand,0,-.011,.003,.525,.407,.011,.005)
     g.box(M.charcoal,0,-.011,.01,.471,.343,.005,.002)
     g.box(M.ivory,0,-.011,.016,.464,.338,.013,.004)
@@ -56,10 +56,10 @@ function labCase(g) {
     g.cyl(M.red,-.105,-.121,.03,.009,.012,'z',12)
     g.text(M.parchment,-.037,-.121,.024,.091,.022,'REZERWA')
   })
-  g.at(.978,1.111,-3.262,[0,-H,0],()=>{
+  g.at(.978,1.111,-2.132,[0,-H,0],()=>{
     g.tube(M.black,[[0,-.169,-.173],[.011,-.214,0],[.017,-.516,.044],[.153,-.698,.035],[.274,-.607,.034],[.325,-.244,.031],[.294,-.201,-.16]],.0054,28,6)
   })
-  g.at(1.503,1.4,-1.594,[0,-H,0],()=>{
+  g.at(1.58,1.408,-1.261,[0,-H,0],()=>{
     print(g,.065,.028,0,.177,.247,8,.117)
     print(g,.181,.074,.017,.126,.159,12,-.109)
   })
@@ -70,7 +70,7 @@ function labCase(g) {
   })
 }
 function airlocks(g) {
-  for(const z of [0,LAB])for(const dir of both)g.at(0,CENTER,z,[0,dir>0?0:PI,0],()=>{
+  for(const {x,z,yaw} of PORTS)for(const dir of both)g.at(x,CENTER,z,[0,yaw+(dir>0?0:PI),0],()=>{
     for(const k of both){
       g.at(k*1.289,.019,.221,[0,0,k*H],()=>{
         g.text(M.parchment,0,0,.001,.194,.036,'UWAGA    /   PRÓG','warning')
@@ -116,7 +116,6 @@ function bridge(g) {
   })
 }
 export function details(g){
-  g.section('Wymiennik ciepła',()=>cooling(g))
   g.section('Osprzęt pracowni',()=>labCase(g))
   g.section('Oznakowanie',()=>airlocks(g))
   g.section('Osprzęt obserwatorium',()=>bridge(g))

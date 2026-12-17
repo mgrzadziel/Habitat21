@@ -1,5 +1,6 @@
 // Machinery, the rain forest and weather are synthesized locally with Web Audio.
 import {FieldSound} from './field-sound.js'
+import {TankSound} from './tank-sound.js'
 export class CabinSound {
   constructor() {
     this.enabled=false
@@ -21,7 +22,14 @@ export class CabinSound {
       a[i]=seed/2147483648-1
     }
     this.noise=buf
-    this.field=new FieldSound(c,this.master,buf)
+    this.forestLevel=c.createGain()
+    this.bulkhead=c.createBiquadFilter()
+    this.bulkhead.type='lowpass'
+    this.bulkhead.frequency.value=Math.min(19000,c.sampleRate*.477)
+    this.bulkhead.Q.value=-3
+    this.bulkhead.connect(this.forestLevel).connect(this.master)
+    this.field=new FieldSound(c,this.bulkhead,buf)
+    this.tank=new TankSound(c,this.master,buf)
     const src=c.createBufferSource()
     src.buffer=buf
     src.loop=true
@@ -63,6 +71,9 @@ export class CabinSound {
   update(p,rain,day,blinds){
     if(!this.enabled)return
     const c=this.context
+    const inside=this.tank.update(p)
+    this.forestLevel.gain.setTargetAtTime(1-.732*inside,c.currentTime,.261)
+    this.bulkhead.frequency.setTargetAtTime(Math.min(19000,c.sampleRate*.477)*(.058**inside),c.currentTime,.212)
     this.field.update(p,rain,day,blinds)
     this.air.gain.setTargetAtTime(.066+.037*Math.exp(-((p.z+3)**2)*.24),c.currentTime,.36)
     this.hum[1].gain.setTargetAtTime(.013+.022*Math.exp(-((p.z+9)**2)),c.currentTime,.41)
@@ -102,6 +113,12 @@ export class CabinSound {
     this.pulse(426,113,.076,.107)
     this.pulse(3411,714,.092,.097,0,0,true)
     this.pulse(2413,1263,.055,.077,.053,0,true)
+  }
+  relay(dim){
+    this.click()
+    this.pulse(1851,335,.048,.161,.147,-.32,true)
+    this.pulse(238,129,.028,.23,.157,-.27)
+    this.pulse(dim?364:134,dim?134:364,.006,.767,.168,.34)
   }
   thunder(){
     if(this.enabled)this.field.thunder()

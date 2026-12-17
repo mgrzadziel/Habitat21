@@ -3,6 +3,7 @@
 // The diffuse term at each vertex of the path uses the baked irradiance field.
 export const pathShader=/* glsl */`
 uniform highp sampler2D uTree;
+uniform sampler2D uFronds,uBark;
 uniform int uAttributes;
 uniform float uSample;
 struct Hit {
@@ -20,6 +21,17 @@ struct Surface {
 };
 vec4 fetchTree(int i){
   return texelFetch(uTree,ivec2(i&2047,i>>11),0);
+}
+vec2 leafCoords(int kind,vec2 uv){
+  return (vec2(float(kind%2),float(kind/2))+.007+.986*vec2(uv.x,1.-uv.y))*.5;
+}
+bool plantVisible(ivec4 tri,vec3 w,vec3 p){
+  if(p.x> -2.45&&p.x<2.31&&p.z> -11.321&&p.z<5.761&&p.y<3.115&&p.y>-.324)return false;
+  int kind=-tri.w-32;
+  if(kind<0||kind>3)return true;
+  vec2 uv=fetchTree(tri.x+uAttributes).xy*w.x+fetchTree(tri.y+uAttributes).xy*w.y+
+          fetchTree(tri.z+uAttributes).xy*w.z;
+  return textureLod(uFronds,leafCoords(kind,uv),.5).a>=(kind==0?.504:.547);
 }
 vec3 unpackNormal(float code){
   vec2 p=vec2(mod(code,4096.),floor(code/4096.))*(2./4095.)-1.;
@@ -66,7 +78,7 @@ Hit intersectScene(vec3 o,vec3 d,bool anyHit){
       }
       int start=int(-lo.w);
       for(int i=0;i<int(hi.w);i++){
-        ivec3 idx=ivec3(fetchTree(start+i).xyz);
+        ivec4 idx=ivec4(fetchTree(start+i));
         vec3 p0=fetchTree(idx.x).xyz;
         vec3 e1=fetchTree(idx.y).xyz-p0;
         vec3 e2=fetchTree(idx.z).xyz-p0;
@@ -82,9 +94,11 @@ Hit intersectScene(vec3 o,vec3 d,bool anyHit){
         if(v<0.||u+v>1.)continue;
         float t=dot(e2,q)*inv;
         if(t>.000078&&t<h.t){
+          vec3 bary=vec3(1.-u-v,u,v);
+          if(idx.w<0&&!plantVisible(idx,bary,o+d*t))continue;
           h.t=t;
           h.triangle=start+i;
-          h.bary=vec3(1.-u-v,u,v);
+          h.bary=bary;
           if(anyHit)return h;
         }
       }
@@ -104,13 +118,37 @@ Surface readSurface(Hit h,vec3 p,vec3 dir,float lod){
   if(dot(n,dir)>0.)n=-n;
   vec4 a=fetchTree(tri.x+uAttributes),b=fetchTree(tri.y+uAttributes),c=fetchTree(tri.z+uAttributes);
   vec4 st=a*w.x+b*w.y+c*w.z;
+  if(tri.w<0){
+    // At a reflected leaf the path terminates in direct + sky lighting.
+    // Using its exact location keeps parallax and shadows on the deck.
+    int kind=-tri.w-32;
+    vec3 rgb;
+    if(kind<0){
+      rgb=kind==-2?vec3(.236,.286,.115):textureLod(uBark,st.xy,lod).rgb*vec3(.714,.831,.809);
+    }else if(kind<4){
+      rgb=textureLod(uFronds,leafCoords(kind,st.xy),lod).rgb;
+      if(kind==0)rgb*=vec3(.727,.869,.621);
+      if(kind==1)rgb*=vec3(1.088,1.173,.97);
+      if(kind==3)rgb*=vec3(.655,.832,.771);
+    }else if(kind==4)rgb=mix(vec3(.126,.261,.115),vec3(.381,.538,.194),st.w);
+    else rgb=kind==5?vec3(.688,.142,.06):vec3(.984,.586,.086);
+    float nl=dot(n,uSun);
+    float shine=max(.0,nl)+(kind<0?0.:.57)*max(.0,-nl);
+    float shade=canopy(p+uSun*.018,1.81);
+    vec3 ambient=vec3(.61,.778,.716)*(.624+.374*n.y)*uSky;
+    ambient+=vec3(.115,.219,.46)*(.23*(1.-uDay));
+    vec3 light=pow(rgb,vec3(2.07))*st.z*(ambient+shade*shine*uPower*.637);
+    return Surface(n,vec3(0.),vec3(0.),light,0.,-1.);
+  }
   vec3 gi=a.x>=0.?lighting(st.xy,p).rgb:
       lighting(a.xy,p).rgb*w.x+lighting(b.xy,p).rgb*w.y+lighting(c.xy,p).rgb*w.z;
   vec4 pigment=fetchTree(tri.w),material=fetchTree(tri.w+1);
   vec3 base=pow(pigment.rgb,vec3(2.2));
   vec3 emit=vec3(0.);
   int type=int(material.y+.5);
-  if(type==6)emit=base*material.z*uLamp;
+  if(type==6)emit=base*material.z*lampPower(p);
+  if(type>=15&&type<=17)emit=base*material.z*uBio;
+  if(type==15)emit=pow(base,vec3(1.299))*material.z*uBio*.57;
   if(type==7){
     float seed=material.w;
     float blink=seed>.56?smoothstep(.17,.18,fract(seed*757.+uTime*(.27+seed*.5))):1.;
@@ -188,6 +226,10 @@ vec3 indirectSpecular(vec3 position0,vec3 face,vec3 n,vec3 viewDir,vec3 f0,float
     }
     p=origin+d*hit.t;
     Surface surf=readSurface(hit,p,d,min(3.,.22+2.35*rough+float(bounce)));
+    if(surf.rough<0.){
+      total+=weight*min(surf.emit,vec3(4.));
+      break;
+    }
     vec3 l=surf.base*(surf.gi*(1.-.52*surf.metal)+.003)+surf.emit;
     n=surf.n;face=n;v=-d;
     rough=clamp(surf.rough,.15,.961);
