@@ -3,6 +3,7 @@ import {Forge} from './forge.js'
 import {hull} from './hull.js'
 import {fieldRoom} from './lab.js'
 import {biolab} from './biolab.js'
+import {storage} from './storage.js'
 import {ROOMS} from './plan.js'
 import {bridge} from './bridge.js'
 import {cabin} from './cabin.js'
@@ -16,7 +17,7 @@ export function station(options){
   g.rnd=134568430;cabin(g)
   g.rnd=883283239
   details(g)
-  const interiors={biolab}
+  const interiors={biolab,storage}
   for(const r of ROOMS.slice(3)){
     const build=interiors[r.key]
     if(!build)throw Error('Missing interior for '+r.key)

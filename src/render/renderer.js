@@ -211,7 +211,7 @@ export class View {
     this.floors.forEach(o=>o.visible=false)
     this.renderer.setRenderTarget(this.mirror)
     this.renderer.render(this.scene,mc)
-    if(p.x>BIO.x0-.601&&p.z>=BIO.z0-.42&&p.z<=BIO.z1+.42&&p.y>BENCH_HEIGHT+.028)
+    if(p.x>BIO.x0-.601&&p.x<BIO.x1+.601&&p.z>=BIO.z0-.42&&p.z<=BIO.z1+.42&&p.y>BENCH_HEIGHT+.028)
       this.reflectBench(p)
     else u.uBenchValid.value=false
     this.floors.forEach(o=>o.visible=true)
