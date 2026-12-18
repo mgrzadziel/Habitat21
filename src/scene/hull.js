@@ -3,7 +3,9 @@ import {both,around,circle,screw,fasten,handle,gasket,surround,wireLoom,louvres}
 import * as M from './materials.js'
 import {FRONT,REAR,SIDE,CEIL,CENTER,ROOMS,PORTS,BIO,wallSpans,localPoint} from './plan.js'
 
-function hatch(g,z,labels) {
+import {STAIRS,stairLeft,stairRight} from './upper-plan.js'
+
+export function hatch(g,z,labels) {
   g.at(0,CENTER,z,()=>{
     for(const dir of both)g.section('Gródź '+labels[dir<0?0:1],()=>g.at(0,0,0,[0,dir>0?0:PI,0],()=>{
       surround(g,M.bone,2.4,2.4,1.2,.117,SIDE+.02,SIDE+.02,CENTER+.01,CEIL-CENTER+.01)
@@ -141,12 +143,32 @@ function sideSpans(r,k) {
 }
 function ceiling(g,r){
   const {length,index:id}=r
-  g.box(M.ash,0,CEIL+.053,0,SIDE*2+.05,.092,length)
+  const cut=r.key==='cabin'
+  const a=STAIRS.z0-r.z,b=STAIRS.z1-r.z
+  const slab=(x0,x1,z0,z1)=>g.box(M.ash,(x0+x1)/2,CEIL+.053,(z0+z1)/2,x1-x0,.092,z1-z0)
+  const half=SIDE+.025
+  if(cut){
+    slab(-half,half,-length/2,a)
+    slab(-half,half,b,length/2)
+    slab(-half,stairLeft,a,b)
+    slab(stairRight,half,a,b)
+  }else slab(-half,half,-length/2,length/2)
   const count=Math.ceil(length/.84),step=length/count
   for(let i=0;i<count;i++){
     const z=(i+.5)*step-length*.5
     for(const j of [-1,0,1]) {
-      g.at(j*.906,CEIL,z,[H,0,0],()=>{
+      const x=j*.906,l=x-.4505,h=x+.4505,f=z-(step-.007)/2,t=z+(step-.007)/2
+      if(cut&&f<b&&t>a&&l<stairRight&&h>stairLeft){
+        const trim=(x0,x1,z0,z1)=>{
+          if(x1>x0&&z1>z0)g.box(M.bone,(x0+x1)/2,CEIL,(z0+z1)/2,x1-x0,.049,z1-z0,.004)
+        }
+        trim(l,h,f,Math.min(t,a))
+        trim(l,h,Math.max(f,b),t)
+        trim(l,Math.max(l,stairLeft),Math.max(f,a),Math.min(t,b))
+        trim(Math.min(h,stairRight),h,Math.max(f,a),Math.min(t,b))
+        continue
+      }
+      g.at(x,CEIL,z,[H,0,0],()=>{
         g.box(M.tint(M.bone,g.random(.87,1.02)),0,0,0,.901,step-.007,.049,.008)
         fasten(g,.9,step,.025,.009,.033,.033,M.gunmetal)
         if((i*3+j+id)%4===1) {
@@ -210,7 +232,7 @@ function sunshades(g,w,h,kind){
   }
   for(let i=-1;i<=1;i++)g.box(M.ash,0,i*h*.263,-.247,w+.038,.021,.024)
 }
-function windowPane(g,w,h,r,limits,shades=0) {
+export function windowPane(g,w,h,r,limits,shades=0) {
   surround(g,M.bone,w,h,r,0,...limits)
   gasket(g,M.oat,w,h,r,-.105,.129,.228,.012)
   gasket(g,M.gunmetal,w-.012,h-.012,r-.006,-.104,.026,.172,.003)

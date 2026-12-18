@@ -1,3 +1,4 @@
+import {windows,UPPER} from '../scene/upper-plan.js'
 // Progressive hybrid path tracing. Rasterization gives the primary hit, then
 // stochastic GGX paths are intersected against the actual triangle hierarchy.
 // The diffuse term at each vertex of the path uses the baked irradiance field.
@@ -20,7 +21,7 @@ struct Surface {
   float rough;
 };
 vec4 fetchTree(int i){
-  return texelFetch(uTree,ivec2(i&2047,i>>11),0);
+  return texelFetch(uTree,ivec2(i&4095,i>>12),0);
 }
 vec2 leafCoords(int kind,vec2 uv){
   return (vec2(float(kind%2),float(kind/2))+.007+.986*vec2(uv.x,1.-uv.y))*.5;
@@ -39,7 +40,7 @@ vec3 unpackNormal(float code){
   v.xy+=mix(vec2(1.),vec2(-1.),step(vec2(0.),v.xy))*max(0.,-v.z);
   return normalize(v);
 }
-float blindHit(vec3 origin,vec3 direction){
+float lowerBlind(vec3 origin,vec3 direction){
   if(uBlinds<.0001||abs(direction.x)<.00001)return 1e4;
   float t=(-2.379-origin.x)/direction.x;
   vec3 p=origin+t*direction;
@@ -52,6 +53,25 @@ float blindHit(vec3 origin,vec3 direction){
   if(abs(level)<.0185)return t;
   if(level<0.||level>uBlinds*height)return 1e4;
   return fract(level*(24./height))<.72?t:1e4;
+}
+float blindHit(vec3 o,vec3 d){
+  if(uBlinds<.0001)return 1e4;
+  float best=lowerBlind(o,d);
+  float bottom=${(UPPER.y+2.42).toFixed(3)}-1.82*uBlinds;
+  const vec4 panes[7]=vec4[7](${windows.map(([x,z,a,w])=>'vec4('+[x+.19*Math.sin(a),z+.19*Math.cos(a),w/2+.045,Math.abs(Math.sin(a))].map(v=>v.toFixed(5)).join(',')+')').join(',')});
+  for(int j=0;j<7;j++){
+    vec4 pane=panes[j];
+    bool side=pane.w>.5;
+    float denom=side?d.x:d.z;
+    if(abs(denom)<.00001)continue;
+    float t=(side?pane.x-o.x:pane.y-o.z)/denom;
+    if(t<=0.||t>=best)continue;
+    vec3 p=o+t*d;
+    if(abs(side?p.z-pane.y:p.x-pane.x)>pane.z)continue;
+    float h=p.y-bottom;
+    if(h>=0.&&h<=1.82*uBlinds&&(h<.042||fract(h*24./1.82)<.92))best=t;
+  }
+  return best;
 }
 Hit intersectScene(vec3 o,vec3 d,bool anyHit){
   Hit h=Hit(blindHit(o,d),-1,vec3(0.));

@@ -87,7 +87,7 @@ test('Adjustable blinds cast shadows throughout the travel',()=>{
   run(l,1.25)
   assert.equal(blinds.value,1)
   assert.equal(u.uBlinds.value,1)
-  assert(blinds.mesh.count>middle&&blinds.mesh.count<=104)
+  assert(blinds.mesh.count>middle&&blinds.mesh.count===275)
   assert(sunUpdates()>30)
   blinds.set(0,true)
   run(l,.05)

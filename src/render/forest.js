@@ -37,7 +37,8 @@ vec4 leafAtlas(int k){
   return texture(uFronds,st);
 }
 vec3 pickSurface(int kind){
-  if(world.x> -2.45&&world.x<2.31&&world.z> -11.321&&world.z<5.761&&world.y<3.115&&world.y>-.324) discard;
+  if(world.x> -2.45&&world.x<2.31&&world.z> -11.321&&world.z<5.761&&world.y<6.2&&world.y>-.324) discard;
+  if(world.x>1.9&&world.x<15.1&&world.z> -6.8&&world.z< -2.18&&world.y>2.95&&world.y<6.2) discard;
   if(kind>=0&&kind<4){
     vec4 c=leafAtlas(kind);
     if(c.a<(kind==0?.504:.547))discard;

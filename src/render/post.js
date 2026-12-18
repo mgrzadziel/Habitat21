@@ -1,3 +1,4 @@
+import { UPPER } from '../scene/upper-plan.js'
 import { shared } from './shaders.js'
 import { rainGlass } from './weather.js'
 // Integrate single scattering only inside the pressure vessel. End each ray
@@ -30,8 +31,13 @@ void main(){
   vec3 ray=hit.xyz/hit.w-uEye;
   float dist=length(ray);
   vec3 dir=ray/dist;
-  vec3 bounds=(mix(vec3(hullLimits.x-.01,-.03,hullLimits.y-.03),vec3(hullLimits.z+.01,2.95,hullLimits.w+.03),step(vec3(0.),dir))-uEye)/(dir+1.e-8);
-  float end=min(dist,min(bounds.x,min(bounds.y,bounds.z)));
+  // A nearly horizontal ray must never flip direction at the horizon.
+  vec3 positive=step(vec3(0.),dir);
+  vec3 lo=vec3(hullLimits.x-.01,-.03,hullLimits.y-.03);
+  vec3 hi=vec3(hullLimits.z+.01,${(UPPER.y+UPPER.clearance+.03).toFixed(4)},hullLimits.w+.03);
+  vec3 travel=mix(uEye-lo,hi-uEye,positive);
+  vec3 bounds=travel/max(abs(dir),vec3(1.e-8));
+  float end=clamp(min(bounds.x,min(bounds.y,bounds.z)),0.,dist);
   float ds=end/float(uSteps);
   vec3 origin=(uLightMatrix*vec4(uEye,1.)).xyz*.5+.5;
   vec3 stepS=(uLightMatrix*vec4(dir*ds,0.)).xyz*.5;

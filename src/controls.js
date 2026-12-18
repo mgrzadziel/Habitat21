@@ -1,3 +1,5 @@
+import {upperRooms} from './scene/upper-plan.js'
+import {Upper,target} from './upper.js'
 import {START,ROOMS,VIEWS,roomAt,HALL_VIEW,BIO,STORE,inRoom} from './scene/plan.js'
 import {stockAt} from './stock.js'
 import {phases} from './render/lighting.js'
@@ -24,6 +26,7 @@ export class Controls {
   constructor(canvas,g,view){
     this.canvas=canvas
     this.view=view
+    this.deck=new Upper(view)
     this.sun=view.lighting
     this.walk=new Walk(g.obstacles)
     const first=linkedRoom(location.hash)
@@ -36,7 +39,8 @@ export class Controls {
     this.sun.thunder=()=>this.sound.thunder()
     this.walk.sway=this.reduced?0:1
     this.walk.onStep=(...args)=>this.sound.foot(...args)
-    this.walk.onRoom=i=>this.toast(ROOMS[i].id+'   ·   '+ROOMS[i].name)
+    this.walk.onDeck=upper=>this.toast(upper?'GÓRNY POKŁAD':'03   ·   Kabina')
+    this.walk.onRoom=i=>this.walk.upper?this.toast(upperRooms[i].name):this.toast(ROOMS[i].id+'   ·   '+ROOMS[i].name)
     this.panel=false
     this.locked=false
     this.active=false
@@ -64,6 +68,7 @@ export class Controls {
     document.body.classList.toggle('active',value)
     $('hud').inert=value||this.panel
     if(!value) {
+      this.deck.close()
       this.walk.clear()
       this.manual=false
       this.drag=null
@@ -253,6 +258,7 @@ export class Controls {
         return
       }
       if(this.panel)return
+      if(this.deck.key(e.code)){e.preventDefault();return}
       if(movement.includes(e.code)){
         e.preventDefault()
         if(!this.active)this.setActive(true)
@@ -283,7 +289,14 @@ export class Controls {
     window.addEventListener('keyup',e=>this.walk.keys.delete(e.code))
   }
   goto(n){
+    this.deck.close()
     this.seated=false
+    if(n>=0&&this.walk.upper){
+      this.walk.reset(upperRooms[n].view)
+      this.view.history=0
+      this.toast(upperRooms[n].name)
+      return
+    }
     this.walk.reset(n===-2?HALL_VIEW:n<0?opening():VIEWS[n])
     this.view.history=0
     this.toast(n===-2?'Śluzy':n<0?'Habitat 21':ROOMS[n].id+'  ·  '+ROOMS[n].name)
@@ -295,6 +308,8 @@ export class Controls {
     this.canvas.focus({preventScroll:true})
   }
   action(){
+    if(this.deck.mode)return 'exitDeck'
+    if(this.walk.upper)return target(this.p)
     if(this.seated)return 'stand'
     const p=this.p,s=-Math.sin(p.yaw),c=-Math.cos(p.yaw)
     if(inRoom(BIO,p.x,p.z))return 'observe'
@@ -315,6 +330,11 @@ export class Controls {
   }
   interact(){
     const action=this.action()
+    if(action==='exitDeck')return this.deck.close()
+    if(this.walk.upper&&action&&action!=='blind'){
+      this.walk.clear()
+      return this.deck.open(action,this.p)
+    }
     if(action==='stock')this.toast(stockAt(this.p).contents,4200)
     if(action==='blind')this.toggleBlinds()
     if(action==='observe'){
@@ -481,7 +501,15 @@ export class Controls {
   }
   update(dt) {
     const walk=this.walk,p=this.p
-    if(this.seated) {
+    this.deck.tick(dt)
+    if(this.deck.mode){
+      walk.rotateKeys(dt)
+      if(this.deck.mode==='scope'){
+        p.yaw=clamp(p.yaw,-1.45,1.45)
+        const vertical=Number(walk.keys.has('ArrowUp'))-Number(walk.keys.has('ArrowDown'))
+        p.pitch=clamp(p.pitch+vertical*dt*.8,-1.15,1.15)
+      }
+    }else if(this.seated) {
       this.seatTime+=dt
       walk.rotateKeys(dt)
       p.yaw=clamp(p.yaw,-1.286,1.887)
@@ -514,6 +542,7 @@ export class Controls {
       const read=key==='observe'&&performance.now()-this.hintStart>6400
       $('interaction').hidden=!key||(!this.touch&&(read||key==='stand'&&this.seatTime>3))
       if(key)$('interaction').lastElementChild.textContent=key==='stock'?'Sprawdź zapasy · '+stockAt(p).name:{
+        scope:'Luneta',crop:'DNA / uprawa',bunk:'Odpocznij',exitDeck:'Powrót',
         sit:'Usiądź przy pulpicie',stand:'Wstań',
         observe:this.sun.observation?'Przywróć światło robocze':'Obserwuj bioluminescencję',
         blind:this.view.blinds.target>.5?'Podnieś osłony':'Opuść osłony'

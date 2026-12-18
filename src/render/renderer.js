@@ -2,6 +2,7 @@ import * as T from 'three'
 import {vertex,fragment,skyVert,skyFrag,fullscreen,glass} from './shaders.js'
 import {reduce,expand,scatter,composite,finish,denoise} from './post.js'
 import {SUN,ROOMS,CEIL,BOUNDS,BIO} from '../scene/plan.js'
+import {UPPER} from '../scene/upper-plan.js'
 import {BENCH_HEIGHT} from '../scene/materials.js'
 import {driftGLSL,updateColony,POSE_SIZE} from '../scene/drift.js'
 import {Lighting} from './lighting.js'
@@ -64,7 +65,7 @@ export class View {
       uSpots:uniform(spots.map(l=>new T.Vector4(l[0],l[1],l[2],l[11]))),
       uCones:uniform(spots.map(l=>new T.Vector4(l[8],l[9],l[10],l[12]))),
       uSpotPower:uniform(new Float32Array(spots.map(l=>l[3]))),
-      uTime:uniform(0),uFrame:uniform(0),uBlend:uniform(0),uLamp:uniform(1),uSky:uniform(1.03),uDay:uniform(1),
+      uGrow:uniform(new T.Vector3()),uWater:uniform(new T.Vector3()),uTime:uniform(0),uFrame:uniform(0),uBlend:uniform(0),uLamp:uniform(1),uSky:uniform(1.03),uDay:uniform(1),
       uSun:uniform(new T.Vector3(...SUN).normalize()),uPower:uniform(new T.Vector3(10,6.65,3.8)),
       uLightMatrix:uniform(new T.Matrix4()),uShadow:uniform(null),uExposure:uniform(.84),
       uReflecting:uniform(false),uMirror:uniform(new T.Matrix4()),uReflection:uniform(null),uMirrorValid:uniform(false),
@@ -150,8 +151,8 @@ export class View {
     camera.lookAt(center)
     camera.updateMatrixWorld(true)
     const bounds=new T.Box3()
-    for(const {x0,x1,z0,z1} of ROOMS){
-      const box=new T.Box3(new T.Vector3(x0-.396,-.239,z0-.425),new T.Vector3(x1+.396,CEIL+.239,z1+.425))
+    for(const {key,x0,x1,z0,z1} of ROOMS){
+      const box=new T.Box3(new T.Vector3(x0-.396,-.239,z0-.425),new T.Vector3(x1+.396,(UPPER.y+UPPER.clearance)+.239,z1+.425))
       bounds.union(box.applyMatrix4(camera.matrixWorldInverse))
     }
     camera.left=bounds.min.x
@@ -308,7 +309,8 @@ export class View {
     const moving=prev.x!==p.x||prev.z!==p.z||prev.y!==p.y||prev.yaw!==p.yaw||prev.pitch!==p.pitch||prev.zoom!==zoom
     if(moving)this.history=0
     Object.assign(prev,p,{zoom})
-    c.fov=this.fov*(1-.536*zoom)
+    c.fov=p.mag?360/Math.PI*Math.atan(Math.tan(this.fov*Math.PI/360)/p.mag):this.fov*(1-.536*zoom)
+    c.updateProjectionMatrix()
     c.position.set(p.x,p.y,p.z)
     c.rotation.set(p.pitch,p.yaw,0,'YXZ')
     c.updateMatrixWorld()

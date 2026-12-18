@@ -7,6 +7,7 @@ const rect=({x0,z0,x1,z1})=>'vec4('+[x0,z0,x1,z1].map(gl).join(',')+')'
 
 export const shared=/* glsl */`
 uniform float uTime,uFrame,uBlend,uLamp,uSky,uDay,uBlinds,uRain,uWet,uFlash;
+uniform vec3 uGrow,uWater;
 uniform float uBio,uWork;
 const vec4 labLimits=${rect(BIO)};
 const vec4 hullLimits=${rect(BOUNDS)};
@@ -545,6 +546,13 @@ void main(){
   color+=fres*refl;
   #endif
   color+=emit;
+  if(pos.y>3.1 && pos.z< -5.3 && pos.z> -6.5 && pos.x>3.545 && pos.x<7.475){
+    int bay=clamp(int((pos.x-3.545)/1.31),0,2);
+    vec3 d=pos-vec3(4.2+1.31*float(bay),4.97,-6.14);
+    if(d.y<.014)color+=uGrow[bay]*vec3(.72,1.,.67)*(base+.08)*max(0.,1.-length(d.xz)*1.95)/(.026+d.y*d.y);
+    if(abs(d.y+.94)<.12 && length(d.xz)<.23 && d.y<-.94+uWater[bay]*.002)
+      color+=vec3(.01,.37,.63);
+  }
   gl_FragColor=vec4(min(color,vec3(96.)),1.);
 }
 `

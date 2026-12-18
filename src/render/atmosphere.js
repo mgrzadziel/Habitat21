@@ -1,3 +1,4 @@
+import {UPPER,windows} from '../scene/upper-plan.js'
 import * as T from 'three'
 import {shared} from './shaders.js'
 import {FRONT,REAR} from '../scene/plan.js'
@@ -36,7 +37,7 @@ export class Blinds {
         }
       `
     })
-    this.mesh=new T.InstancedMesh(this.geo,this.material,104)
+    this.mesh=new T.InstancedMesh(this.geo,this.material,104+25*windows.length)
     this.mesh.count=0
     this.mesh.visible=false
     this.mesh.frustumCulled=false
@@ -56,6 +57,7 @@ export class Blinds {
     const a=this.duration?Math.min(this.elapsed/this.duration,1):1
     this.value=a===1?this.target:T.MathUtils.lerp(this.from,this.target,a*a*(3.-2.*a))
     const item=this.dummy
+    item.rotation.set(0,0,0)
     let i=0
     if(this.value>.0001){
       for(const [z,y,w,h] of [[-1.41,1.606,1.61,1.68],[-3.25,1.606,1.61,1.68],[-5.09,1.606,1.61,1.68],[-8.7,1.492,2.833,1.656]]){
@@ -73,6 +75,19 @@ export class Blinds {
         item.position.set(-2.374,top-h*this.value,z)
         item.rotation.z=0
         item.scale.set(.033,.037,w)
+        item.updateMatrix()
+        this.mesh.setMatrixAt(i++,item.matrix)
+      }
+    }
+    if(this.value>0)for(const [x,z,yaw,w] of windows){
+      const top=UPPER.y+2.42,bottom=top-1.82*this.value,pitch=1.82/24
+      for(let j=0;j<=24;j++){
+        const rail=j===0,level=bottom+Math.max(0,j-1)*pitch
+        if(level>=top)break
+        const height=rail?.042:Math.min(pitch*.92,top-level)
+        item.position.set(x+.19*Math.sin(yaw),level+height/2,z+.19*Math.cos(yaw))
+        item.rotation.set(rail?0:.18,yaw,0,'YXZ')
+        item.scale.set(w+.09,height,rail?.04:.018)
         item.updateMatrix()
         this.mesh.setMatrixAt(i++,item.matrix)
       }

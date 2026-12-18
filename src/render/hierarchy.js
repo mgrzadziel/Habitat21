@@ -166,8 +166,8 @@ export function buildHierarchy(parts, stride=20) {
   }
   split(0,nt,0)
   const start=used/4,vertex=start+nt,materials=vertex+nv*2
-  const height=Math.ceil((materials+mat.length/4)/2048)
-  const data=new Float32Array(height*2048*4)
+  const height=Math.ceil((materials+mat.length/4)/4096)
+  const data=new Float32Array(height*4096*4)
   data.set(nodes.subarray(0,used))
   for(let i=0;i<used;i+=8){
     if(data[i+3]<0)data[i+3]+=1-start

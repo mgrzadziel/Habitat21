@@ -1,3 +1,4 @@
+import {upperRooms,isUpperPose} from './scene/upper-plan.js'
 import {diagram,ROOMS,roomAt} from './scene/plan.js'
 
 // World Z is horizontal on both the navigation chart and the forward CRT.
@@ -53,6 +54,13 @@ export class Navigation {
     })
   }
   update(p){
+    const upper=isUpperPose(p)
+    if(this.upper!==upper){
+      this.upper=upper
+      this.items.forEach(({row},i)=>{
+        row.querySelector('strong').textContent=(upper?upperRooms:ROOMS)[i].name
+      })
+    }
     const active=roomAt(p.x,p.z)
     const [x,y]=this.plan.project(p.x,p.z)
     this.marker.setAttribute('transform',`translate(${x} ${y}) rotate(${p.yaw*180/Math.PI})`)

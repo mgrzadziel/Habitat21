@@ -43,7 +43,7 @@ async function main(){
     if(!document.hidden&&!gl.isContextLost()&&!clock.freeze){
       view.measure(elapsed)
       controls.update(dt)
-      view.draw(p,clock.fixed??time,controls.walk.zoom)
+      view.draw(controls.deck.camera(p),clock.fixed??time,controls.deck.mode?0:controls.walk.zoom)
       controls.afterDraw()
     }
     requestAnimationFrame(tick)

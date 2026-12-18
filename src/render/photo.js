@@ -84,7 +84,7 @@ export class Photo {
       const payload=await collectGeometry(this.meshes,forest,view.uniforms.uPose.value)
       if(payload.depth>=32||payload.height>view.renderer.capabilities.maxTextureSize)
         throw new Error('Zbyt duża scena dla tej karty graficznej')
-      const tree=new T.DataTexture(payload.data,2048,payload.height,T.RGBAFormat,T.FloatType)
+      const tree=new T.DataTexture(payload.data,4096,payload.height,T.RGBAFormat,T.FloatType)
       tree.needsUpdate=true
       this.triangles=payload.triangles
       this.material=new T.ShaderMaterial({
